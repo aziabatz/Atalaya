@@ -1,0 +1,112 @@
+# Some directories have their own volumes because musl builds are not compatible with the host ones.
+
+name: atalaya-dev
+
+x-user: &user "${DEV_UID:-1000}:${DEV_GID:-1000}"
+
+services:
+  init:
+    image: alpine:3
+    command: >
+      sh -c "chown ${DEV_UID:-1000}:${DEV_GID:-1000} /venv /node_modules /ssh && chmod 700 /ssh"
+    volumes:
+      - api-venv:/venv
+      - web-node-modules:/node_modules
+      - ssh-dev-data:/ssh
+
+  web:
+    image: node:26-alpine
+    user: *user
+    working_dir: /web
+    environment:
+      API_URL: http://api:8000
+      NG_CLI_ANALYTICS: "false"
+      npm_config_cache: /tmp/npm-cache
+    command: >
+      sh -c "cmp -s package-lock.json node_modules/.installed-lock
+      || (npm ci && cp package-lock.json node_modules/.installed-lock);
+      exec npm start -- --host 0.0.0.0 --port 4200"
+    volumes:
+      - ./apps/web:/web
+      - web-node-modules:/web/node_modules
+    ports:
+      - "127.0.0.1:4200:4200"
+    depends_on:
+      init:
+        condition: service_completed_successfully
+
+  api:
+    build:
+      dockerfile_inline: |
+        FROM ghcr.io/astral-sh/uv:python3.14-alpine
+        RUN apk add --no-cache openssh-client
+    image: atalaya-api:dev
+    user: *user
+    working_dir: /app
+    environment:
+      MONGO_URL: mongodb://mongo:27017/atalaya
+      UV_PROJECT_ENVIRONMENT: /venv
+      SSH_DIR: /data/ssh
+      UV_CACHE_DIR: /tmp/uv-cache
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+    command: uv run --frozen uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    volumes:
+      - ./apps/api:/app
+      - api-venv:/venv
+      - ssh-dev-data:/data/ssh
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      mongo:
+        condition: service_healthy
+
+  worker:
+    image: atalaya-api:dev
+    profiles: [worker]
+    user: *user
+    working_dir: /app
+    environment:
+      MONGO_URL: mongodb://mongo:27017/atalaya
+      SSH_DIR: /data/ssh
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+    command:
+      - sh
+      - -c
+      - |
+        trap 'kill $$pid; wait $$pid; exit' TERM INT
+        while true; do
+          touch /tmp/started
+          /venv/bin/python -m app.worker & pid=$$!
+          while kill -0 $$pid 2>/dev/null && [ -z "$$(find app -name '*.py' -newer /tmp/started)" ]; do
+            sleep 2
+          done
+          kill $$pid 2>/dev/null; wait $$pid; sleep 1
+        done
+    volumes:
+      - ./apps/api:/app
+      - api-venv:/venv
+      - ssh-dev-data:/data/ssh
+    depends_on:
+      api:
+        condition: service_started
+      mongo:
+        condition: service_healthy
+
+  mongo:
+    image: mongo:8
+    volumes:
+      - mongo-dev-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+volumes:
+  api-venv:
+  web-node-modules:
+  mongo-dev-data:
+  ssh-dev-data:
