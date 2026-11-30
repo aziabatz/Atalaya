@@ -1,0 +1,23 @@
+<main>
+  <form (submit)="logIn($event)">
+    <img src="assets/atalaya.svg" alt="" />
+    <h1>Atalaya</h1>
+    <label for="login-password">Password</label>
+    <input
+      id="login-password"
+      class="clr-input"
+      type="password"
+      autocomplete="current-password"
+      autofocus
+      required
+      [value]="password()"
+      (input)="password.set(inputValue($event))"
+    />
+    @if (error()) {
+      <p class="error" role="alert">{{ error() }}</p>
+    }
+    <button type="submit" class="btn btn-primary" [disabled]="loggingIn() || !password()">
+      Log in
+    </button>
+  </form>
+</main>

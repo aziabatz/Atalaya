@@ -67,3 +67,4 @@ async def ensure_indexes(database) -> None:
     await database["packages"].create_index("target_id")
     await database["scans"].create_index([("target_id", ASCENDING), ("started", DESCENDING)])
     await database["targets"].create_index("group_ids")
+    await database["sessions"].create_index("expires", expireAfterSeconds=0)

@@ -8,6 +8,8 @@ import { ClrVerticalNavModule } from '@clr/angular/layout/vertical-nav';
 import { GlobalSearch } from './core/global-search';
 import { HealthStatus } from './core/health-status';
 import { registerIcons } from './core/icons';
+import { Login } from './core/login';
+import { Session } from './core/session';
 import { Theme } from './core/theme';
 import { Target } from './shared/models';
 import { loadedItems } from './shared/resource';
@@ -28,14 +30,18 @@ const NAV_COLLAPSED_KEY = 'atalaya.navCollapsed';
     ClrVerticalNavModule,
     GlobalSearch,
     HealthStatus,
+    Login,
   ],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
 export class App {
+  protected readonly session = inject(Session);
   protected readonly theme = inject(Theme);
   protected readonly navCollapsed = signal(localStorage.getItem(NAV_COLLAPSED_KEY) === 'true');
-  private readonly targets = httpResource<Target[]>(() => '/api/targets');
+  private readonly targets = httpResource<Target[]>(() =>
+    this.session.state() === 'logged-in' ? '/api/targets' : undefined,
+  );
   protected readonly activeCriticalFindings = computed(() => {
     let critical = 0;
     for (const target of loadedItems(this.targets)) {
@@ -47,6 +53,10 @@ export class App {
     this.theme.dark() ? 'Use light theme' : 'Use dark theme',
   );
   protected readonly themeToggleIcon = computed(() => (this.theme.dark() ? 'sun' : 'moon'));
+
+  constructor() {
+    void this.session.check();
+  }
 
   protected setNavCollapsed(collapsed: boolean): void {
     this.navCollapsed.set(collapsed);

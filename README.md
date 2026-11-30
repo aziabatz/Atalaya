@@ -28,7 +28,11 @@ Linux servers you want to inventory.
 
 ```sh
 docker compose up --build -d
+docker compose exec atalaya python -m app.set_password
 ```
+
+The second command sets the login password. Nobody can log in until you set it.
+Run it again to change the password and close all sessions.
 
 Open [http://localhost:8000](http://localhost:8000). The web interface is
 available on the local machine by default. Atalaya creates its SSH key on first

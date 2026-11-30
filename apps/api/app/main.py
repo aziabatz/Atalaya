@@ -10,6 +10,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 from pymongo.errors import PyMongoError
 
+from app.auth import require_login
+from app.auth import router as auth_router
 from app.containers import router as containers_router
 from app.db import connect, ensure_indexes
 from app.export import router as export_router
@@ -50,8 +52,10 @@ app = FastAPI(
     lifespan=lifespan,
     docs_url="/api/docs",
     redoc_url=None,
+    swagger_ui_oauth2_redirect_url=None,
     openapi_url="/api/openapi.json",
 )
+app.middleware("http")(require_login)
 
 
 @app.exception_handler(RequestValidationError)
@@ -63,6 +67,12 @@ async def describe_invalid_request_without_its_values(
         for issue in error.errors()
     ]
     return JSONResponse(status_code=422, content={"detail": detail})
+
+
+@app.exception_handler(PyMongoError)
+async def report_database_error(request: Request, error: PyMongoError) -> JSONResponse:
+    log.error("Database error: %s", error)
+    return JSONResponse(status_code=503, content={"detail": "Database error"})
 
 
 class Health(BaseModel):
@@ -80,6 +90,7 @@ async def health(request: Request, response: Response) -> Health:
     return Health(api=True, db=True)
 
 
+app.include_router(auth_router)
 app.include_router(sources_router)
 app.include_router(ssh_router)
 app.include_router(targets_router)
