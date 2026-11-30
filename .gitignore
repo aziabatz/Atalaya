@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.angular/
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.env
+apps/web/src/app/shared/os-logos.loader.ts
