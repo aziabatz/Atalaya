@@ -1,0 +1,18 @@
+name: shop
+services:
+  web:
+    image: nginx:latest
+  db:
+    image: postgres:16.4@sha256:4ec37d2a07a0067f176fdcc9d4bb633a5724d2cc4f892c7a2046d054bb6939e5
+  cache:
+    image: "${REDIS_IMAGE:-redis:7.4-alpine}"
+  app:
+    build: ./app
+  worker:
+    build:
+      context: ./worker
+    image: registry.example.org:5000/shop/worker:${TAG}
+  proxy:
+    image: ghcr.io/traefik/traefik
+  metrics:
+    image: localhost/exporter:1.2

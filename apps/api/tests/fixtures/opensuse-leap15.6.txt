@@ -1,0 +1,15 @@
+NAME="openSUSE Leap"
+VERSION="15.6"
+ID="opensuse-leap"
+ID_LIKE="suse opensuse"
+VERSION_ID="15.6"
+PRETTY_NAME="openSUSE Leap 15.6"
+ANSI_COLOR="0;32"
+CPE_NAME="cpe:/o:opensuse:leap:15.6"
+@@ATALAYA:rpm
+libopenssl3	0	3.1.4	150600.5.15.1	x86_64	openssl-3-3.1.4-150600.5.15.1.src.rpm
+openssl-3	0	3.1.4	150600.5.15.1	x86_64	openssl-3-3.1.4-150600.5.15.1.src.rpm
+glibc	0	2.38	150600.14.17.2	x86_64	glibc-2.38-150600.14.17.2.src.rpm
+bash	0	4.4	150400.27.3.2	x86_64	bash-4.4-150400.27.3.2.src.rpm
+libz1	0	1.2.13	150500.4.3.1	x86_64	zlib-1.2.13-150500.4.3.1.src.rpm
+gpg-pubkey	0	29b700a4	62b07e22	(none)	(none)

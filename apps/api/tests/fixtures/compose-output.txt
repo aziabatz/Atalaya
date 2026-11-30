@@ -1,0 +1,12 @@
+@@ATALAYA-COMPOSE:begin
+@@ATALAYA-COMPOSE:file /opt/stacks/blog/compose.yaml
+services:
+  ghost:
+    image: ghost:5.96
+@@ATALAYA-COMPOSE:file /opt/stacks/notes/docker-compose.yml
+services:
+  notes:
+    image: $$literal
+  broken: [
+@@ATALAYA-COMPOSE:unreadable /opt/stacks/secret/compose.yaml
+@@ATALAYA-COMPOSE:missing /srv/*/compose.yaml

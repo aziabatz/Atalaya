@@ -1,0 +1,19 @@
+PRETTY_NAME="Debian GNU/Linux 13 (trixie)"
+NAME="Debian GNU/Linux"
+VERSION_ID="13"
+VERSION="13 (trixie)"
+VERSION_CODENAME=trixie
+DEBIAN_VERSION_FULL=13.8
+ID=debian
+HOME_URL="https://www.debian.org/"
+SUPPORT_URL="https://www.debian.org/support"
+BUG_REPORT_URL="https://bugs.debian.org/"
+@@ATALAYA:dpkg
+apt	3.0.4	amd64	apt	3.0.4	ii 
+base-files	13.8+deb13u8	amd64	base-files	13.8+deb13u8	ii 
+bash	5.2.37-2+b10	amd64	bash	5.2.37-2	ii 
+libc6	2.41-12+deb13u5	amd64	glibc	2.41-12+deb13u5	ii 
+libgcc-s1	14.2.0-19	amd64	gcc-14	14.2.0-19	ii 
+libssl3t64	3.5.9-1~deb13u1	amd64	openssl	3.5.9-1~deb13u1	ii 
+libsystemd0	257.13-1~deb13u1	amd64	systemd	257.13-1~deb13u1	ii 
+login	1:4.16.0-2+really2.41.5-0+deb13u1	amd64	util-linux	2.41.5-0+deb13u1	ii 

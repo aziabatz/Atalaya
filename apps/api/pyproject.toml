@@ -1,0 +1,32 @@
+[project]
+name = "atalaya-api"
+version = "0.1.0"
+license = "BSD-3-Clause"
+requires-python = ">=3.14"
+dependencies = [
+  "fastapi>=0.165",
+  "pymongo>=4.20",
+  "pyyaml>=6.0.4",
+  "univers>=32.0.1",
+  "uvicorn>=0.54",
+]
+
+[dependency-groups]
+dev = [
+  "httpx>=0.29",
+  "pytest>=9.2",
+  "ruff>=0.17",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

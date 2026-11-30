@@ -1,0 +1,31 @@
+NAME="Alpine Linux"
+ID=alpine
+VERSION_ID=3.20.3
+PRETTY_NAME="Alpine Linux v3.20"
+HOME_URL="https://alpinelinux.org/"
+BUG_REPORT_URL="https://gitlab.alpinelinux.org/alpine/aports/-/issues"
+@@ATALAYA:apk
+P:musl
+V:1.2.5-r0
+A:x86_64
+o:musl
+P:busybox
+V:1.36.1-r29
+A:x86_64
+o:busybox
+P:busybox-binsh
+V:1.36.1-r29
+A:x86_64
+o:busybox
+P:libcrypto3
+V:3.3.2-r0
+A:x86_64
+o:openssl
+P:libssl3
+V:3.3.2-r0
+A:x86_64
+o:openssl
+P:ca-certificates-bundle
+V:20240705-r0
+A:x86_64
+o:ca-certificates

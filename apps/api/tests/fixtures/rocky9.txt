@@ -1,0 +1,25 @@
+NAME="Rocky Linux"
+VERSION="9.7 (Blue Onyx)"
+ID="rocky"
+ID_LIKE="rhel centos fedora"
+VERSION_ID="9.7"
+PLATFORM_ID="platform:el9"
+PRETTY_NAME="Rocky Linux 9.7 (Blue Onyx)"
+ANSI_COLOR="0;32"
+LOGO="fedora-logo-icon"
+CPE_NAME="cpe:/o:rocky:rocky:9::baseos"
+HOME_URL="https://rockylinux.org/"
+VENDOR_NAME="RESF"
+VENDOR_URL="https://resf.org/"
+BUG_REPORT_URL="https://bugs.rockylinux.org/"
+SUPPORT_END="2032-05-31"
+ROCKY_SUPPORT_PRODUCT="Rocky-Linux-9"
+ROCKY_SUPPORT_PRODUCT_VERSION="9.7"
+REDHAT_SUPPORT_PRODUCT="Rocky Linux"
+REDHAT_SUPPORT_PRODUCT_VERSION="9.7"
+@@ATALAYA:rpm
+bash	0	5.1.8	9.el9	x86_64	bash-5.1.8-9.el9.src.rpm
+glibc-common	0	2.34	231.el9_7.2	x86_64	glibc-2.34-231.el9_7.2.src.rpm
+glibc	0	2.34	231.el9_7.2	x86_64	glibc-2.34-231.el9_7.2.src.rpm
+shadow-utils	2	4.9	15.el9	x86_64	shadow-utils-4.9-15.el9.src.rpm
+openssl-libs	1	3.5.1	4.el9_7	x86_64	openssl-3.5.1-4.el9_7.src.rpm

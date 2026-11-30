@@ -1,0 +1,14 @@
+NAME="SLES"
+VERSION="15-SP6"
+VERSION_ID="15.6"
+PRETTY_NAME="SUSE Linux Enterprise Server 15 SP6"
+ID="sles"
+ID_LIKE="suse"
+ANSI_COLOR="0;32"
+CPE_NAME="cpe:/o:suse:sles:15:sp6"
+@@ATALAYA:rpm
+libopenssl3	0	3.1.4	150600.5.15.1	x86_64	openssl-3-3.1.4-150600.5.15.1.src.rpm
+mozilla-nss	0	3.101.1	150400.3.45.1	x86_64	mozilla-nss-3.101.1-150400.3.45.1.src.rpm
+libfreebl3	0	3.101.1	150400.3.45.1	x86_64	mozilla-nss-3.101.1-150400.3.45.1.src.rpm
+kernel-default	0	6.4.0	150600.23.25.1	x86_64	kernel-default-6.4.0-150600.23.25.1.nosrc.rpm
+xz	1	5.4.1	150600.3.3.1	x86_64	xz-5.4.1-150600.3.3.1.src.rpm
