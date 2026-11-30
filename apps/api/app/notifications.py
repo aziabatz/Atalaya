@@ -9,10 +9,17 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field, field_validator
 from pymongo.errors import DuplicateKeyError
 
-from app import channels
+from app import channels, leases, mail
 from app.db import db, without_id
 from app.exploits import kev_ids
-from app.findings import SEVERITY_ORDER, Severity
+from app.findings import (
+    ACTIVE_STATUSES,
+    SEVERITY_ORDER,
+    Finding,
+    Severity,
+    find_with_current_triage,
+    with_exploit_signals,
+)
 
 SETTINGS_ID = "notifications"
 STATE_ID = "notifications_state"
@@ -20,11 +27,15 @@ EMAIL_LIMIT_ID = "email_limit"
 EVENTS_TTL = timedelta(days=90)
 HISTORY_TTL = timedelta(days=365)
 EVENTS_PER_DELIVERY = 500
-FINDINGS_LISTED_PER_TARGET_IN_EMAIL = 50
 HISTORY_LIMIT = 500
 MINIMUM_DAYS_BETWEEN_EMAILS = 1
 MAXIMUM_DAYS_BETWEEN_EMAILS = 30
 TIME_BETWEEN_EMAIL_ATTEMPTS = timedelta(hours=24)
+TEST_EMAILS_LIMIT = 3
+TEST_EMAILS_PERIOD_MINUTES = 10
+TEST_EMAILS_PERIOD = timedelta(minutes=TEST_EMAILS_PERIOD_MINUTES)
+TEST_EMAIL_LEASE_KEY = "test-email"
+TEST_EMAIL_LEASE = timedelta(minutes=5)
 
 EMAIL_SECRETS = ("password", "oauth_client_secret")
 WEBHOOK_SECRETS = ("secret",)
@@ -179,7 +190,7 @@ class TestResult(BaseModel):
 
 class Digest(BaseModel):
     summary: str
-    text: str
+    email: mail.Mail
     events: list[dict[str, Any]]
 
 
@@ -302,12 +313,6 @@ def select_failures_and_new_findings(
     return selected
 
 
-def plural(count: int, word: str) -> str:
-    if count == 1:
-        return f"{count} {word}"
-    return f"{count} {word}s"
-
-
 def serialize(event: dict[str, Any]) -> dict[str, Any]:
     serialized = {key: value for key, value in event.items() if key not in INTERNAL_EVENT_FIELDS}
     if "_id" in event:
@@ -330,30 +335,30 @@ def digest_summary(
     finding_count = sum(len(event["findings"]) for event in new_findings)
     if finding_count:
         target_count = len({event["target_id"] for event in new_findings})
-        parts.append(f"{plural(finding_count, 'new finding')} on {plural(target_count, 'target')}")
+        parts.append(
+            f"{mail.plural(finding_count, 'new finding')} on {mail.plural(target_count, 'target')}"
+        )
     if failed_scans:
-        parts.append(plural(len(failed_scans), "failed scan"))
+        parts.append(mail.plural(len(failed_scans), "failed scan"))
     if failed_syncs:
-        parts.append(plural(len(failed_syncs), "failed source sync"))
+        parts.append(mail.plural(len(failed_syncs), "failed source sync"))
     return ", ".join(parts)
 
 
-def new_findings_lines(event: dict[str, Any]) -> list[str]:
-    findings = event["findings"]
-    lines = [f"  {event['target_name']} ({len(findings)})"]
-    for finding in findings[:FINDINGS_LISTED_PER_TARGET_IN_EMAIL]:
-        line = f"    {finding['severity']:<8}  {finding['vulnerability']}  {finding['package']}"
-        if finding.get("kev"):
-            line += "  [known exploited]"
-        lines.append(line)
-    hidden = len(findings) - FINDINGS_LISTED_PER_TARGET_IN_EMAIL
-    if hidden > 0:
-        lines.append(f"    ... and {hidden} more")
-    return lines
+def failure(job: str, event: dict[str, Any]) -> mail.Failure:
+    return mail.Failure(job=job, error=event.get("error") or "unknown error")
 
 
-def failure_line(name: str, event: dict[str, Any]) -> str:
-    return f"  {name}: {event.get('error') or 'unknown error'}"
+def findings_in_events(new_findings_events: list[dict[str, Any]]) -> list[mail.MailFinding]:
+    return [
+        mail.MailFinding(
+            severity=finding["severity"],
+            target=event["target_name"],
+            known_exploited=finding["kev"],
+        )
+        for event in new_findings_events
+        for finding in event["findings"]
+    ]
 
 
 def build_digest(selected_events: list[dict[str, Any]]) -> Digest:
@@ -361,26 +366,17 @@ def build_digest(selected_events: list[dict[str, Any]]) -> Digest:
     failed_scans = [event for event in selected_events if is_failed_scan(event)]
     failed_syncs = [event for event in selected_events if is_failed_sync(event)]
     summary = digest_summary(new_findings, failed_scans, failed_syncs)
-
-    lines = [f"Atalaya: {summary}", ""]
-    if new_findings:
-        lines.append("New findings")
-        for event in new_findings:
-            lines.extend(new_findings_lines(event))
-        lines.append("")
-    if failed_scans:
-        lines.append("Failed scans")
-        for event in failed_scans:
-            lines.append(failure_line(event["target_name"], event))
-        lines.append("")
-    if failed_syncs:
-        lines.append("Failed source syncs")
-        for event in failed_syncs:
-            lines.append(failure_line(event["source"], event))
-        lines.append("")
+    findings = findings_in_events(new_findings)
+    failures = [failure(f"Scan of {event['target_name']}", event) for event in failed_scans]
+    failures += [failure(f"Sync of {event['source']}", event) for event in failed_syncs]
     return Digest(
         summary=summary,
-        text="\n".join(lines),
+        email=mail.Mail(
+            title=summary,
+            findings=findings,
+            severities_by_target=mail.count_severities_by_target(findings),
+            failures=failures,
+        ),
         events=[serialize(event) for event in selected_events],
     )
 
@@ -398,7 +394,9 @@ class Delivery(BaseModel):
 def email_sender(settings: EmailSettings, digest: Digest) -> tuple[str, str, Callable[[], None]]:
     destination = ", ".join(settings.recipients)
     subject = f"{settings.subject_prefix} {digest.summary}".strip()
-    return destination, subject, partial(channels.send_email, settings, subject, digest.text)
+    text = mail.render_text(digest.email)
+    html = mail.render_html(digest.email)
+    return destination, subject, partial(channels.send_email, settings, subject, text, html)
 
 
 def webhook_sender(
@@ -544,10 +542,6 @@ async def claim_email_attempt(database, now: datetime) -> bool:
     return True
 
 
-async def allow_another_email_attempt(database) -> None:
-    await database["settings"].update_one({"_id": EMAIL_LIMIT_ID}, {"$unset": {"last_attempt": ""}})
-
-
 async def save_last_digest_sent(database, now: datetime) -> None:
     await database["settings"].update_one(
         {"_id": EMAIL_LIMIT_ID}, {"$set": {"last_digest_sent": now}}
@@ -611,15 +605,76 @@ async def deliver(database, now: datetime | None = None) -> None:
 
 router = APIRouter(tags=["notifications"])
 
-EMAIL_ATTEMPT_TOO_SOON = (
-    "Atalaya already sent or tried to send an email in the last 24 hours. "
-    "Only one is allowed, tests included."
+TOO_MANY_TEST_EMAILS = (
+    f"{TEST_EMAILS_LIMIT} test emails were sent in the last {TEST_EMAILS_PERIOD_MINUTES} minutes. "
+    "Try again in a few minutes."
 )
 TEST_DIGEST = Digest(
     summary="Test notification",
-    text="This is a test notification from Atalaya. The channel works.\n",
+    email=mail.Mail(title="Test notification"),
     events=[],
 )
+
+
+def to_mail_finding(finding: Finding) -> mail.MailFinding:
+    return mail.MailFinding(
+        severity=finding.severity,
+        target=finding.target_name,
+        known_exploited=finding.kev is not None,
+    )
+
+
+async def current_active_findings(database) -> list[mail.MailFinding]:
+    stored = await find_with_current_triage(database, {"status": {"$in": ACTIVE_STATUSES}})
+    findings = await with_exploit_signals(database, stored)
+    return [to_mail_finding(finding) for finding in findings]
+
+
+async def current_status_digest(database) -> Digest:
+    findings = await current_active_findings(database)
+    affected_targets = {finding.target for finding in findings}
+    cursor = database["targets"].find({}).sort("name", 1)
+    severities_by_target = {target["name"]: target.get("findings") async for target in cursor}
+    summary = (
+        f"{mail.plural(len(findings), 'active finding')} on "
+        f"{mail.plural(len(affected_targets), 'host')}"
+    )
+    return Digest(
+        summary=f"Test: {summary}",
+        email=mail.Mail(
+            title=summary,
+            findings=findings,
+            severities_by_target=severities_by_target,
+            note="This is a test with the current status of your hosts.",
+        ),
+        events=[],
+    )
+
+
+async def test_email_limit_reached(database) -> bool:
+    query = {
+        "channel": "email",
+        "test": True,
+        "status": "ok",
+        "time": {"$gte": datetime.now(UTC) - TEST_EMAILS_PERIOD},
+    }
+    recently_sent = await database["notifications"].count_documents(query)
+    return recently_sent >= TEST_EMAILS_LIMIT
+
+
+async def send_and_record_test(database, channel: Channel, digest: Digest) -> TestResult:
+    settings = await load_settings(database)
+    delivery = await send(channel, settings, digest, test=True)
+    await record(database, channel, delivery, [], test=True)
+    return TestResult(ok=delivery.error is None, error=delivery.error)
+
+
+async def send_test_email(database) -> TestResult:
+    async with leases.lease(database, TEST_EMAIL_LEASE_KEY, TEST_EMAIL_LEASE, wait=True):
+        if await test_email_limit_reached(database):
+            return TestResult(ok=False, error=TOO_MANY_TEST_EMAILS)
+        digest = await current_status_digest(database)
+        return await send_and_record_test(database, "email", digest)
 
 
 @router.get("/api/settings/notifications")
@@ -642,15 +697,9 @@ async def update_notification_settings(
 @router.post("/api/notifications/test")
 async def send_test(test: TestRequest, request: Request) -> TestResult:
     database = db(request)
-    settings = await load_settings(database)
-    is_email = test.channel == "email"
-    if is_email and not await claim_email_attempt(database, datetime.now(UTC)):
-        return TestResult(ok=False, error=EMAIL_ATTEMPT_TOO_SOON)
-    delivery = await send(test.channel, settings, TEST_DIGEST, test=True)
-    if is_email and delivery.error is not None:
-        await allow_another_email_attempt(database)
-    await record(database, test.channel, delivery, [], test=True)
-    return TestResult(ok=delivery.error is None, error=delivery.error)
+    if test.channel == "email":
+        return await send_test_email(database)
+    return await send_and_record_test(database, test.channel, TEST_DIGEST)
 
 
 def to_notification(stored: dict[str, Any]) -> Notification:

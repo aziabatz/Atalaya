@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from app import channels, notifications
+from app import channels, mail, notifications
 from app.main import app
 from app.notifications import EmailSettings, Rules, build_digest, select_failures_and_new_findings
 from tests.fakes import FakeMongo
@@ -101,22 +101,46 @@ def test_digest_groups_a_tick_into_one_message():
     )
     digest = build_digest(events)
     assert digest.summary == ("3 new findings on 2 targets, 1 failed scan, 1 failed source sync")
-    assert "  web1 (2)" in digest.text
-    assert "A  openssl  [known exploited]" in digest.text
-    assert "db1: Connection refused" in digest.text
-    assert "osv: HTTP 503" in digest.text
+    text = mail.render_text(digest.email)
+    assert "web1: 1 critical, 1 high" in text
+    assert "1 critical, 2 high, 1 known exploited" in text
+    assert "openssl" not in text
+    assert "Scan of db1: Connection refused" in text
+    assert "Sync of osv: HTTP 503" in text
+    html = mail.render_html(digest.email)
+    assert "3 new findings on 2 targets" in html
+    assert "Connection refused" in html
+    assert "openssl" not in html
     assert len(digest.events) == 4
     assert digest.events[0]["id"] == "e-web1"
     assert digest.events[0]["time"] == NOW.isoformat()
     assert digest.events[0]["findings"][0]["kev"] is True
 
 
-def test_digest_truncates_long_lists():
+def test_digest_keeps_every_finding_for_the_webhook():
     many = [finding(f"V{number:03}", "high") for number in range(60)]
     digest = build_digest(select_failures_and_new_findings([new_event(many)], Rules(), set()))
     assert digest.summary == "60 new findings on 1 target"
-    assert "... and 10 more" in digest.text
     assert len(digest.events[0]["findings"]) == 60
+
+
+def test_email_lists_at_most_twenty_hosts():
+    events = [new_event([finding("A", "high")], target=f"web{number:02}") for number in range(25)]
+    digest = build_digest(select_failures_and_new_findings(events, Rules(), set()))
+    for content in (mail.render_text(digest.email), mail.render_html(digest.email)):
+        assert "web19" in content and "web20" not in content
+        assert "and 5 more" in content
+
+
+def test_email_includes_both_halves_of_the_logo(smtp: list[FakeSMTP]):
+    config = EmailSettings(**{**EMAIL, "auth": "relay"})
+    html = mail.render_html(mail.Mail(title="Test"))
+    channels.send_email(config, "s", "text", html)
+    message = smtp[0].sent[0]
+    images = [part for part in message.walk() if part.get_content_type() == "image/png"]
+    assert [image["Content-ID"] for image in images] == ["<logo-top>", "<logo-bottom>"]
+    assert all(f"cid:{image['Content-ID'][1:-1]}" in html for image in images)
+    assert message.get_body(("plain",)).get_content().strip() == "text"
 
 
 def stored_settings(mongo: FakeMongo) -> dict[str, Any]:
@@ -244,7 +268,7 @@ def smtp(monkeypatch: pytest.MonkeyPatch) -> list[FakeSMTP]:
 
 def test_smtp_with_credentials(smtp: list[FakeSMTP]):
     config = EmailSettings(**EMAIL, password="pw")
-    channels.send_email(config, "[Atalaya] 2 new\nfindings", "body")
+    channels.send_email(config, "[Atalaya] 2 new\nfindings", "text", "<p>html</p>")
     (server,) = smtp
     assert (server.host, server.port, server.ssl) == ("smtp.example.org", 587, False)
     assert [call[0] for call in server.calls] == ["ehlo", "starttls", "ehlo", "login", "quit"]
@@ -252,12 +276,13 @@ def test_smtp_with_credentials(smtp: list[FakeSMTP]):
     message = server.sent[0]
     assert message["Subject"] == "[Atalaya] 2 new findings"
     assert message["To"] == "ops@example.org"
-    assert message.get_content().strip() == "body"
+    assert message.get_body(("plain",)).get_content().strip() == "text"
+    assert message.get_body(("html",)).get_content().strip() == "<p>html</p>"
 
 
 def test_smtp_requires_password(smtp: list[FakeSMTP]):
     with pytest.raises(ValueError, match="password"):
-        channels.send_email(EmailSettings(**EMAIL), "s", "b")
+        channels.send_email(EmailSettings(**EMAIL), "s", "text", "<p>html</p>")
 
 
 def test_smtp_oauth2_xoauth2(smtp: list[FakeSMTP]):
@@ -268,7 +293,7 @@ def test_smtp_oauth2_xoauth2(smtp: list[FakeSMTP]):
         oauth_client_secret="secret",
     )
     cache = channels.TokenCache(fetch=lambda url, form: {"access_token": "tok"})
-    channels.send_email(config, "s", "b", token_cache=cache)
+    channels.send_email(config, "s", "text", "<p>html</p>", token_cache=cache)
     (server,) = smtp
     assert server.ssl
     auth = next(call for call in server.calls if call[0] == "auth")
@@ -278,7 +303,7 @@ def test_smtp_oauth2_xoauth2(smtp: list[FakeSMTP]):
 
 def test_smtp_relay_without_credentials(smtp: list[FakeSMTP]):
     config = EmailSettings(**{**EMAIL, "auth": "relay", "security": "none", "port": 25})
-    channels.send_email(config, "s", "b")
+    channels.send_email(config, "s", "text", "<p>html</p>")
     (server,) = smtp
     assert [call[0] for call in server.calls] == ["ehlo", "quit"]
     assert len(server.sent) == 1
@@ -447,20 +472,95 @@ def test_only_one_worker_can_claim_an_email_attempt():
     assert not asyncio.run(notifications.claim_email_attempt(database, NOW))
 
 
-def test_test_emails_count_towards_the_daily_limit(subjects: list[str]):
-    database = database_with_email(interval_days=7)
+def send_test_email(client: TestClient) -> dict[str, Any]:
+    return client.post("/api/notifications/test", json={"channel": "email"}).json()
+
+
+def test_three_test_emails_every_ten_minutes_apart_from_the_daily_limit(subjects: list[str]):
+    database = database_with_email()
     app.state.mongo = database
     client = TestClient(app)
-    assert client.post("/api/notifications/test", json={"channel": "email"}).json()["ok"]
-    second = client.post("/api/notifications/test", json={"channel": "email"}).json()
-    assert second == {"ok": False, "error": notifications.EMAIL_ATTEMPT_TOO_SOON}
+    assert all(send_test_email(client)["ok"] for _ in range(3))
+    assert send_test_email(client) == {"ok": False, "error": notifications.TOO_MANY_TEST_EMAILS}
+    assert len(subjects) == 3
+
+    database["notifications"].docs[0]["time"] -= timedelta(minutes=10)
+    assert send_test_email(client)["ok"]
+    assert not send_test_email(client)["ok"]
 
     add_failed_scan(database, "a")
-    sent_at = datetime.now(UTC)
-    asyncio.run(notifications.deliver(database, sent_at))
-    assert len(subjects) == 1
-    asyncio.run(notifications.deliver(database, sent_at + timedelta(days=1)))
-    assert len(subjects) == 2
+    asyncio.run(notifications.deliver(database, datetime.now(UTC)))
+    assert subjects[-1] == "[Atalaya] 1 failed scan"
+
+
+def test_simultaneous_test_emails_cannot_exceed_the_limit(
+    subjects: list[str], monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setattr(notifications.leases, "WAIT_POLL_SECONDS", 0.01)
+    database = database_with_email()
+
+    async def send_five() -> list[Any]:
+        return await asyncio.gather(*(notifications.send_test_email(database) for _ in range(5)))
+
+    results = asyncio.run(send_five())
+    assert sum(result.ok for result in results) == 3
+    assert len(subjects) == 3
+
+
+def test_test_email_shows_the_current_status(smtp: list[FakeSMTP]):
+    database = database_with_email()
+    common_fields = {
+        "package": "openssl",
+        "cves": [],
+        "target_id": "t1",
+        "target_name": "web<1>",
+        "summary": "",
+        "ecosystem": "Alpine:v3.22",
+        "installed": "1",
+        "fixed": "2",
+        "detected": NOW,
+    }
+    database["findings"].docs = [
+        {
+            **common_fields,
+            "_id": "1",
+            "vulnerability": "A",
+            "severity": "high",
+            "status": "open",
+        },
+        {
+            **common_fields,
+            "_id": "2",
+            "vulnerability": "B",
+            "severity": "low",
+            "status": "acknowledged",
+            "cves": ["CVE-1"],
+        },
+        {
+            **common_fields,
+            "_id": "3",
+            "vulnerability": "C",
+            "severity": "critical",
+            "status": "ignored",
+        },
+    ]
+    database["kev"].docs = [{"_id": "CVE-1", "date_added": "2026-01-01"}]
+    database["targets"].docs = [
+        {"_id": "t1", "name": "web<1>", "findings": {"high": 1, "low": 1}},
+        {"_id": "t2", "name": "new", "findings": None},
+    ]
+    app.state.mongo = database
+    assert send_test_email(TestClient(app)) == {"ok": True, "error": None}
+    message = smtp[0].sent[0]
+    assert message["Subject"] == "[Atalaya] Test: 2 active findings on 1 host"
+    text = message.get_body(("plain",)).get_content()
+    html = message.get_body(("html",)).get_content()
+    assert "1 high, 1 low, 1 known exploited" in text
+    assert "openssl" not in text and "openssl" not in html
+    assert "new: No advisory data" in text
+    assert "web&lt;1&gt;" in html and "web<1>" not in html
+    assert "critical" not in text
+    assert "This is a test" in text and "This is a test" in html
 
 
 def test_a_failed_test_email_can_be_repeated(monkeypatch: pytest.MonkeyPatch):
@@ -470,10 +570,10 @@ def test_a_failed_test_email_can_be_repeated(monkeypatch: pytest.MonkeyPatch):
     app.state.mongo = database_with_email()
     client = TestClient(app)
     monkeypatch.setattr(channels, "send_email", failing_email)
-    failed = client.post("/api/notifications/test", json={"channel": "email"}).json()
-    assert failed == {"ok": False, "error": "Connection refused"}
+    for _ in range(notifications.TEST_EMAILS_LIMIT):
+        assert send_test_email(client) == {"ok": False, "error": "Connection refused"}
     monkeypatch.setattr(channels, "send_email", lambda *args: None)
-    assert client.post("/api/notifications/test", json={"channel": "email"}).json()["ok"]
+    assert send_test_email(client)["ok"]
 
 
 @pytest.mark.parametrize("interval_days", [0, 31])

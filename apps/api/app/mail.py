@@ -1,226 +1,279 @@
-"""The notification email: a summary that stays the same size with thousands of
-findings, as plain text and HTML (table layout and inline styles, which is what
-mail clients render)."""
-
-from datetime import datetime
+from collections import defaultdict
+from dataclasses import dataclass, field
 from html import escape
-from typing import TYPE_CHECKING
-from urllib.parse import quote
+from pathlib import Path
 
-if TYPE_CHECKING:
-    from app.notifications import Digest
+from app.findings import empty_severity_counts
 
-SEVERITY_COLORS = {
-    "critical": ("#c21d00", "#ffffff"),
-    "high": ("#d15700", "#ffffff"),
-    "medium": ("#f5b800", "#1b2a32"),
-    "low": ("#0079b8", "#ffffff"),
+TARGETS_LIMIT = 20
+NO_ADVISORY_DATA = "No advisory data"
+NO_FINDINGS = "No findings"
+
+IMAGES_FOLDER = Path(__file__).parent / "email_images"
+LOGO_TOP = "logo-top"
+LOGO_BOTTOM = "logo-bottom"
+LOGO_IMAGES = {
+    name: (IMAGES_FOLDER / f"{name}.png").read_bytes() for name in (LOGO_TOP, LOGO_BOTTOM)
 }
-TEXT = "#1b2a32"
-MUTED = "#5b6b75"
-LINK = "#0072a3"
-RULE = "#e3e8ec"
-FONT = "-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
+LOGO_WIDTH = 72
+LOGO_HALF_HEIGHT = 36
+
+FONT = "'Inter Variable',Inter,system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif"
+TEXT_COLOR = "#21333b"
+MUTED_COLOR = "#5b6b75"
+PAGE_COLOR = "#f1f5f7"
+HEADER_COLOR = "#e3eaf2"
+BORDER = "1px solid #dbe2e6"
+BAR_COLORS = {
+    "critical": "#c21d00",
+    "high": "#d15700",
+    "medium": "#f5b800",
+    "low": "#0079b8",
+}
+NUMBER_COLORS = {
+    "critical": BAR_COLORS["critical"],
+    "high": BAR_COLORS["high"],
+    "medium": TEXT_COLOR,
+    "low": TEXT_COLOR,
+}
+TABLE = 'role="presentation" cellpadding="0" cellspacing="0" border="0"'
+CELL = f"padding:10px 12px;border-bottom:{BORDER};font-size:14px;"
+HEADING_CELL = (
+    f"padding:8px 12px;background:{PAGE_COLOR};border-bottom:{BORDER};"
+    f"font-size:12px;font-weight:600;color:{MUTED_COLOR};"
+)
 
 
-def number(value: int) -> str:
-    return f"{value:,}"
+@dataclass
+class MailFinding:
+    severity: str
+    target: str
+    known_exploited: bool
 
 
-def names(items: list[str], limit: int = 3) -> str:
-    """`a, b, c and 2 more`."""
-    shown = ", ".join(items[:limit])
-    rest = len(items) - limit
-    return f"{shown} and {rest} more" if rest > 0 else shown
+@dataclass
+class Failure:
+    job: str
+    error: str
 
 
-def severity_counts(digest: "Digest") -> list[tuple[str, int]]:
-    return [(s, n) for s, n in digest.by_severity.items() if n]
+@dataclass
+class Mail:
+    title: str
+    findings: list[MailFinding] = field(default_factory=list)
+    severities_by_target: dict[str, dict[str, int] | None] = field(default_factory=dict)
+    failures: list[Failure] = field(default_factory=list)
+    note: str = ""
 
 
-def link(base: str, path: str) -> str | None:
-    return f"{base.rstrip('/')}{path}" if base else None
+def plural(count: int, word: str) -> str:
+    if count == 1:
+        return f"{count} {word}"
+    return f"{count} {word}s"
 
 
-def render_text(digest: "Digest", base_url: str, test: bool = False) -> str:
-    lines = []
-    if test:
-        lines += ["TEST MESSAGE: sample data, to check that the channel works.", ""]
-    lines += [f"Atalaya: {digest.summary}", ""]
-    counts = [f"{number(n)} {s}" for s, n in severity_counts(digest)]
-    if digest.kev:
-        counts.append(f"{number(digest.kev)} known exploited")
-    if counts:
-        lines += [", ".join(counts), ""]
-    if digest.top:
-        lines.append("Most urgent")
-        for v in digest.top:
-            kev = "  [known exploited]" if v.kev else ""
-            targets = f"{number(v.targets)} target{'' if v.targets == 1 else 's'}"
-            lines.append(f"  {v.severity:<8}  {v.vulnerability}  {v.package}  {targets}{kev}")
-        if digest.more:
-            lines.append(f"  and {number(digest.more)} more vulnerabilities")
-        lines.append("")
-    if digest.failed_scans:
-        lines += [f"Failed scans: {names([name for _, name in digest.failed_scans])}", ""]
-    if digest.failed_syncs:
-        lines += [f"Failed source syncs: {names(digest.failed_syncs)}", ""]
-    if url := link(base_url, "/findings"):
-        lines += [f"Review in Atalaya: {url}", ""]
+def count_severities(findings: list[MailFinding]) -> dict[str, int]:
+    counts = empty_severity_counts()
+    for finding in findings:
+        counts[finding.severity] += 1
+    return counts
+
+
+def count_severities_by_target(findings: list[MailFinding]) -> dict[str, dict[str, int]]:
+    findings_by_target = defaultdict(list)
+    for finding in findings:
+        findings_by_target[finding.target].append(finding)
+    return {
+        target: count_severities(target_findings)
+        for target, target_findings in findings_by_target.items()
+    }
+
+
+def hidden_text(total: int, limit: int) -> str:
+    if total <= limit:
+        return ""
+    return f"and {total - limit} more"
+
+
+def known_exploited_text(findings: list[MailFinding]) -> str:
+    count = sum(finding.known_exploited for finding in findings)
+    if not count:
+        return ""
+    return f"{count} known exploited"
+
+
+def text_by_severity(counts: dict[str, int]) -> dict[str, str]:
+    return {severity: f"{count} {severity}" for severity, count in counts.items() if count}
+
+
+def severities_text(counts: dict[str, int] | None) -> str:
+    if counts is None:
+        return NO_ADVISORY_DATA
+    return ", ".join(text_by_severity(counts).values()) or NO_FINDINGS
+
+
+def totals_text(findings: list[MailFinding]) -> str:
+    totals = severities_text(count_severities(findings))
+    known_exploited = known_exploited_text(findings)
+    if known_exploited:
+        totals += f", {known_exploited}"
+    return totals
+
+
+def text_section(title: str, lines: list[str], hidden: str = "") -> list[str]:
+    if not lines:
+        return []
+    if hidden:
+        lines = [*lines, hidden]
+    return [title, *(f"  {line}" for line in lines), ""]
+
+
+def render_text(mail: Mail) -> str:
+    targets = list(mail.severities_by_target.items())
+    lines = [mail.title, ""]
+    if mail.findings:
+        lines += [totals_text(mail.findings), ""]
+    lines += text_section(
+        "Hosts",
+        [f"{name}: {severities_text(counts)}" for name, counts in targets[:TARGETS_LIMIT]],
+        hidden_text(len(targets), TARGETS_LIMIT),
+    )
+    lines += text_section(
+        "Problems", [f"{failure.job}: {failure.error}" for failure in mail.failures]
+    )
+    if mail.note:
+        lines += [mail.note, ""]
     return "\n".join(lines)
 
 
-def anchor(href: str | None, text: str, style: str) -> str:
-    if not href:
-        return f'<span style="{style}">{escape(text)}</span>'
-    return f'<a href="{escape(href)}" style="{style}text-decoration:none;">{escape(text)}</a>'
+def muted(text: str, size: int = 13) -> str:
+    return f'<div style="font-size:{size}px;color:{MUTED_COLOR};">{escape(text)}</div>'
 
 
-def pill(severity: str, text: str, width: bool = False) -> str:
-    background, color = SEVERITY_COLORS[severity]
-    size = "display:inline-block;width:62px;text-align:center;" if width else "display:inline-block;"
+def severity_bar(counts: dict[str, int], height: int) -> str:
+    total = sum(counts.values())
+    segments = ""
+    for severity, count in counts.items():
+        if count:
+            width = max(1, round(100 * count / total))
+            color = BAR_COLORS[severity]
+            segments += (
+                f'<td width="{width}%" height="{height}" bgcolor="{color}" '
+                f'style="height:{height}px;font-size:0;line-height:0;">&nbsp;</td>'
+            )
+    return f'<table {TABLE} width="100%" style="table-layout:fixed;"><tr>{segments}</tr></table>'
+
+
+def severity_total(severity: str, count: int) -> str:
     return (
-        f'<span style="{size}padding:2px 8px;border-radius:3px;background:{background};'
-        f'color:{color};font-size:12px;font-weight:600;">{escape(text)}</span>'
+        '<td width="25%" style="padding:0 0 14px;">'
+        f'<div style="font-size:26px;font-weight:600;line-height:1.2;'
+        f'color:{NUMBER_COLORS[severity]};">{count}</div>'
+        f"{muted(severity.capitalize())}</td>"
     )
 
 
-def kev_badge(text: str = "KEV") -> str:
+def totals_html(findings: list[MailFinding]) -> str:
+    if not findings:
+        return ""
+    counts = count_severities(findings)
+    totals = "".join(severity_total(severity, count) for severity, count in counts.items())
     return (
-        '<span style="display:inline-block;padding:0 5px;border:1px solid #c21d00;'
-        f'border-radius:3px;color:#c21d00;font-size:11px;font-weight:700;">{escape(text)}</span>'
+        f"{muted(known_exploited_text(findings), 14)}"
+        f'<table {TABLE} width="100%" style="margin-top:20px;"><tr>{totals}</tr></table>'
+        f"{severity_bar(counts, 10)}"
     )
 
 
-def section_title(text: str) -> str:
+def html_section(title: str, headings: str, rows: list[str], hidden: str = "") -> str:
+    if not rows:
+        return ""
     return (
-        f'<div style="font-size:12px;font-weight:700;text-transform:uppercase;'
-        f'letter-spacing:.6px;color:{MUTED};padding-bottom:8px;border-bottom:1px solid {RULE};">'
-        f"{escape(text)}</div>"
+        f'<h2 style="margin:32px 0 8px;font-size:16px;font-weight:600;">{escape(title)}</h2>'
+        f'<table {TABLE} width="100%" style="border:{BORDER};border-bottom:0;">'
+        f"{headings}{''.join(rows)}</table>{muted(hidden)}"
     )
 
 
-def row(content: str, padding: str = "0 28px") -> str:
-    return f'<tr><td style="padding:{padding};">{content}</td></tr>'
+HOST_HEADINGS = (
+    f'<tr><th align="left" style="{HEADING_CELL}">Host</th>'
+    f'<th align="left" style="{HEADING_CELL}">Severity</th>'
+    f'<th align="right" style="{HEADING_CELL}">Findings</th></tr>'
+)
 
 
-def render_html(digest: "Digest", base_url: str, sent: datetime, test: bool = False) -> str:
-    rows = []
-    if test:
-        rows.append(
-            row(
-                f'<div style="padding:10px 14px;background:#fff4d6;border-radius:4px;'
-                f'font-size:13px;color:{TEXT};"><b>Test message.</b> Sample data, to check '
-                "that the channel works.</div>",
-                "20px 28px 0",
-            )
-        )
-    rows.append(
-        row(
-            f'<div style="font-size:22px;font-weight:600;line-height:1.3;">'
-            f"{escape(digest.summary[:1].upper() + digest.summary[1:])}</div>",
-            "24px 28px 6px",
-        )
+def host_row(name: str, counts: dict[str, int] | None) -> str:
+    total = sum(counts.values()) if counts else 0
+    bar = severity_bar(counts, 8) if total else ""
+    shown_total = "&ndash;" if counts is None else total
+    return (
+        f'<tr><td style="{CELL}font-weight:600;">{escape(name)}</td>'
+        f'<td style="{CELL}">{bar}{muted(severities_text(counts))}</td>'
+        f'<td align="right" style="{CELL}">{shown_total}</td></tr>'
     )
 
-    chips = [pill(s, f"{number(n)} {s}") for s, n in severity_counts(digest)]
-    if digest.kev:
-        chips.append(kev_badge(f"{number(digest.kev)} known exploited"))
-    if chips:
-        cells = "".join(f'<td style="padding:0 8px 0 0;">{c}</td>' for c in chips)
-        rows.append(
-            row(
-                f'<table role="presentation" cellpadding="0" cellspacing="0"><tr>{cells}</tr></table>',
-                "10px 28px 22px",
-            )
-        )
 
-    if digest.top:
-        lines = []
-        for v in digest.top:
-            href = link(base_url, f"/findings?q={quote(v.vulnerability)}")
-            title = anchor(href, v.vulnerability, f"color:{LINK};font-weight:600;")
-            kev = f"&nbsp;{kev_badge()}" if v.kev else ""
-            targets = f"{number(v.targets)} target{'' if v.targets == 1 else 's'}"
-            cell = f"padding:9px 0;border-bottom:1px solid #eef1f4;"
-            lines.append(
-                f'<tr><td style="{cell}">{pill(v.severity, v.severity.capitalize(), True)}'
-                f'&nbsp; {title}&nbsp; <span style="color:{MUTED};">{escape(v.package)}</span>{kev}'
-                f'</td><td align="right" style="{cell}color:{MUTED};white-space:nowrap;">'
-                f"{targets}</td></tr>"
-            )
-        more = (
-            f'<div style="padding:8px 0 0;font-size:13px;color:{MUTED};">'
-            f"and {number(digest.more)} more vulnerabilities</div>"
-            if digest.more
-            else ""
-        )
-        rows.append(
-            row(
-                section_title("Most urgent")
-                + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
-                f'style="font-size:14px;">{"".join(lines)}</table>{more}'
-            )
-        )
+def failure_row(failure: Failure) -> str:
+    return f'<tr><td style="{CELL}"><b>{escape(failure.job)}</b>{muted(failure.error)}</td></tr>'
 
-    problems = []
-    if digest.failed_scans:
-        count = len(digest.failed_scans)
-        problems.append(
-            (f"{count} failed scan{'' if count == 1 else 's'}", [n for _, n in digest.failed_scans])
-        )
-    if digest.failed_syncs:
-        count = len(digest.failed_syncs)
-        problems.append((f"{count} failed source sync{'' if count == 1 else 's'}", digest.failed_syncs))
-    for label, items in problems:
-        rows.append(
-            row(
-                f'<span style="font-weight:600;">{escape(label)}:</span> '
-                f'<span style="color:{MUTED};">{escape(names(items))}</span>',
-                "22px 28px 0",
-            )
-        )
 
-    if button := link(base_url, "/findings" if digest.findings or not problems else "/scans"):
-        rows.append(
-            row(
-                f'<a href="{escape(button)}" style="display:inline-block;padding:10px 18px;'
-                f"background:{LINK};color:#ffffff;border-radius:4px;font-size:14px;"
-                'font-weight:600;text-decoration:none;">Review in Atalaya</a>',
-                "24px 28px 26px",
-            )
-        )
-    else:
-        rows.append(row("", "0 28px 14px"))
+def note_html(note: str) -> str:
+    if not note:
+        return ""
+    return f'<tr><td style="padding:14px 24px;border-top:{BORDER};">{muted(note, 12)}</td></tr>'
 
-    rules = anchor(link(base_url, "/settings#notifications"), "Change notification rules", f"color:{MUTED};")
-    rows.append(
-        f'<tr><td style="padding:14px 28px;border-top:1px solid {RULE};font-size:12px;'
-        f'color:{MUTED};line-height:1.5;">{escape(digest.reason)} {rules}</td></tr>'
+
+def logo_half(image: str, vertical_align: str) -> str:
+    return (
+        f'<td width="{LOGO_WIDTH}" valign="{vertical_align}" style="font-size:0;line-height:0;">'
+        f'<img src="cid:{image}" width="{LOGO_WIDTH}" height="{LOGO_HALF_HEIGHT}" alt="" '
+        'style="display:block;border:0;"></td>'
     )
 
-    stamp = sent.strftime("%d %b %Y, %H:%M UTC")
-    preheader = escape(digest.preheader)
+
+def header_with_logo_over_its_bottom_edge() -> str:
+    return (
+        f'<tr><td bgcolor="{HEADER_COLOR}" style="padding:0 24px;"><table {TABLE}>'
+        f"<tr>{logo_half(LOGO_TOP, 'bottom')}"
+        '<td height="60" style="height:60px;padding-left:12px;font-size:20px;font-weight:600;">'
+        "Atalaya</td></tr></table></td></tr>"
+        f'<tr><td style="padding:0 24px;"><table {TABLE}>'
+        f"<tr>{logo_half(LOGO_BOTTOM, 'top')}</tr></table></td></tr>"
+    )
+
+
+def render_html(mail: Mail) -> str:
+    targets = list(mail.severities_by_target.items())
+    hosts = html_section(
+        "Hosts",
+        HOST_HEADINGS,
+        [host_row(name, counts) for name, counts in targets[:TARGETS_LIMIT]],
+        hidden_text(len(targets), TARGETS_LIMIT),
+    )
+    problems = html_section("Problems", "", [failure_row(failure) for failure in mail.failures])
+    card_style = (
+        f"width:100%;max-width:640px;background:#ffffff;border:{BORDER};"
+        f"font-family:{FONT};color:{TEXT_COLOR};"
+    )
     return f"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light">
 <title>Atalaya</title>
 </head>
-<body style="margin:0;padding:0;background:#eef1f4;">
-<div style="display:none;max-height:0;overflow:hidden;">{preheader}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef1f4;">
+<body style="margin:0;padding:0;background:{PAGE_COLOR};">
+<table {TABLE} width="100%" bgcolor="{PAGE_COLOR}">
 <tr><td align="center" style="padding:24px 12px;">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border:1px solid #d7dde3;border-radius:8px;font-family:{FONT};color:{TEXT};">
-<tr><td style="padding:18px 28px;border-bottom:1px solid {RULE};">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-<td style="font-size:17px;font-weight:700;">Atalaya</td>
-<td align="right" style="font-size:13px;color:{MUTED};">{stamp}</td>
-</tr></table>
+<table {TABLE} width="640" style="{card_style}">
+{header_with_logo_over_its_bottom_edge()}
+<tr><td style="padding:16px 24px 28px;">
+<h1 style="margin:0 0 6px;font-size:24px;font-weight:600;line-height:1.3;">{escape(mail.title)}</h1>
+{totals_html(mail.findings)}
+{hosts}
+{problems}
 </td></tr>
-{"".join(rows)}
+{note_html(mail.note)}
 </table>
 </td></tr>
 </table>

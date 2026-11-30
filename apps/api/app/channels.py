@@ -13,6 +13,8 @@ from email.message import EmailMessage
 from email.utils import formatdate, make_msgid
 from typing import Any, Literal, Protocol
 
+from app.mail import LOGO_IMAGES
+
 SMTP_TIMEOUT = 30
 TOKEN_TIMEOUT = 30
 TOKEN_RENEWAL_MARGIN = 60
@@ -130,14 +132,20 @@ def sender_domain(from_address: str) -> str | None:
     return domain or None
 
 
-def build_message(config: SmtpConfig, subject: str, body: str) -> EmailMessage:
+def build_message(config: SmtpConfig, subject: str, text: str, html: str) -> EmailMessage:
     message = EmailMessage()
     message["From"] = config.from_address
     message["To"] = ", ".join(config.recipients)
     message["Subject"] = single_line(subject)
     message["Date"] = formatdate(localtime=False)
     message["Message-ID"] = make_msgid(domain=sender_domain(config.from_address))
-    message.set_content(body)
+    message.set_content(text)
+    message.add_alternative(html, subtype="html")
+    html_part = message.get_body(("html",))
+    for name, image in LOGO_IMAGES.items():
+        html_part.add_related(
+            image, "image", "png", cid=f"<{name}>", disposition="inline", filename=f"{name}.png"
+        )
     return message
 
 
@@ -177,10 +185,14 @@ def login_with_oauth2(smtp: smtplib.SMTP, config: SmtpConfig, token_cache: Token
 
 
 def send_email(
-    config: SmtpConfig, subject: str, body: str, token_cache: TokenCache | None = None
+    config: SmtpConfig,
+    subject: str,
+    text: str,
+    html: str,
+    token_cache: TokenCache | None = None,
 ) -> None:
     check_sendable(config)
-    message = build_message(config, subject, body)
+    message = build_message(config, subject, text, html)
     context = ssl.create_default_context()
     with open_smtp(config, context) as smtp:
         smtp.ehlo()
