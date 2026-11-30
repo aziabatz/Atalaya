@@ -38,6 +38,90 @@ Open [http://localhost:8000](http://localhost:8000). The web interface is
 available on the local machine by default. Atalaya creates its SSH key on first
 start and saves the key and database between restarts.
 
+### Production
+
+> [!IMPORTANT]
+> Atalaya listens only on `127.0.0.1`. Use an SSH tunnel, or an HTTPS reverse
+> proxy if you need access from the network. The login does not encrypt the
+> connection.
+
+Production hosts use a published image and do not need the source code. Copy
+`compose.yml` to the host and create a `.env` file next to it:
+
+```sh
+ATALAYA_IMAGE=ghcr.io/aziabatz/atalaya
+ATALAYA_VERSION=0.1.0
+```
+
+To use GitLab, set `ATALAYA_IMAGE` to the image path shown in the project's
+container registry. If the image is private, run `docker login ghcr.io`, or use
+your GitLab registry's address, with a token that can only read images. Then
+install or update Atalaya:
+
+```sh
+docker compose pull
+docker compose up -d --no-build
+```
+
+On the first installation, set the login password:
+
+```sh
+docker compose exec atalaya python -m app.set_password
+```
+
+The database and SSH key are kept in Docker volumes. Back them up before updating.
+
+<details>
+<summary>Without Docker Compose</summary>
+
+Atalaya needs three containers. These commands create a separate installation
+from the Compose one, with its own volumes:
+
+```sh
+IMAGE=ghcr.io/aziabatz/atalaya:0.1.0
+
+run_isolated() {
+  docker run -d --restart unless-stopped --read-only --tmpfs /tmp \
+    --cap-drop ALL --security-opt no-new-privileges "$@"
+}
+
+docker network create atalaya
+docker network create --internal atalaya-database
+run_isolated --name mongo --network atalaya-database --user mongodb \
+  -v atalaya-mongo:/data/db mongo:8
+run_isolated --name atalaya --network atalaya --network atalaya-database \
+  -e MONGO_URL=mongodb://mongo:27017/atalaya -v atalaya-ssh:/data/ssh \
+  -p 127.0.0.1:8000:8000 "$IMAGE"
+run_isolated --name atalaya-worker --network atalaya --network atalaya-database \
+  -e MONGO_URL=mongodb://mongo:27017/atalaya -v atalaya-ssh:/data/ssh \
+  "$IMAGE" python -m app.worker
+docker exec -it atalaya python -m app.set_password
+```
+
+</details>
+
+### Publish an image
+
+GitHub Actions publishes to GitHub's registry (GHCR) and GitLab CI to the
+project's GitLab registry. Both run the linter and API tests first, and publish
+nothing if they or the build fail:
+
+- A push to `main` publishes `edge`.
+- A version tag such as `v0.1.0` publishes `0.1.0` and `latest`.
+
+Push to each service where you want to publish the image:
+
+```sh
+git tag v0.1.0
+git push origin main v0.1.0
+git push gitlab main v0.1.0
+```
+
+This assumes `gitlab` is a Git remote for your GitLab project. It needs the
+container registry enabled and a runner that can run privileged containers
+(Docker-in-Docker). Images are built for `amd64` only. Check their visibility in
+each registry.
+
 ## Add a server
 
 Open **Targets** in the web app, choose **Add host**, and enter the server's name,
