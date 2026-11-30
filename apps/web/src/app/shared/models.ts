@@ -46,13 +46,11 @@ export function severityWeight(counts: SeverityCount | null): number {
 }
 
 export interface Source {
-  id: 'osv' | 'kev' | 'epss';
+  id: 'advisories' | 'kev' | 'epss';
   name: string;
   description: string;
   url: string;
-  available_ecosystems: string[];
   enabled: boolean;
-  ecosystems: string[];
   interval_hours: number;
   last_sync: string | null;
   last_status: 'ok' | 'error' | null;
@@ -61,7 +59,7 @@ export interface Source {
   feed_version?: string | null;
 }
 
-export type SourceUpdate = Partial<Pick<Source, 'enabled' | 'ecosystems' | 'interval_hours'>>;
+export type SourceUpdate = Partial<Pick<Source, 'enabled' | 'interval_hours'>>;
 
 export interface Target {
   id: string;

@@ -18,25 +18,6 @@
     <a [href]="source().url" target="_blank" rel="noopener">Website</a>
   </p>
 
-  @if (source().available_ecosystems.length) {
-    <div class="field-label">Ecosystems</div>
-    <div class="ecosystems">
-      @for (ecosystem of source().available_ecosystems; track ecosystem) {
-        <div class="clr-checkbox-wrapper">
-          <input
-            type="checkbox"
-            class="clr-checkbox"
-            [id]="ecosystemId(ecosystem)"
-            [checked]="source().ecosystems.includes(ecosystem)"
-            [disabled]="settingsLocked()"
-            (change)="toggleEcosystem(ecosystem)"
-          />
-          <label class="clr-control-label" [for]="ecosystemId(ecosystem)">{{ ecosystem }}</label>
-        </div>
-      }
-    </div>
-  }
-
   <div class="field-label">Sync every</div>
   <div class="clr-select-wrapper">
     <select
@@ -62,7 +43,7 @@
       }
       @case ('error') {
         <cds-icon shape="error-standard" status="danger" solid></cds-icon>
-        <span [title]="source().last_error ?? ''">Last sync failed</span>
+        <span>Last sync failed: {{ source().last_error }}</span>
       }
       @default {
         <cds-icon shape="clock"></cds-icon>

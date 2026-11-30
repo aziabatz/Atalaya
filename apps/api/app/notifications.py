@@ -236,11 +236,11 @@ async def known_exploited(database, vulnerability_ids: set[str]) -> set[str]:
     cves_by_vulnerability = {
         vulnerability: cve_ids([vulnerability]) for vulnerability in vulnerability_ids
     }
-    query = {"_id": {"$in": sorted(vulnerability_ids)}}
-    projection = {"aliases": 1, "upstream": 1}
+    query = {"id": {"$in": sorted(vulnerability_ids)}}
+    projection = {"id": 1, "aliases": 1, "upstream": 1}
     async for advisory in database["vulnerabilities"].find(query, projection):
         aliases = (advisory.get("aliases") or []) + (advisory.get("upstream") or [])
-        cves_by_vulnerability[advisory["_id"]] |= cve_ids(aliases)
+        cves_by_vulnerability[advisory["id"]] |= cve_ids(aliases)
     every_cve: set[str] = set()
     for cves in cves_by_vulnerability.values():
         every_cve |= cves

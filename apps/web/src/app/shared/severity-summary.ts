@@ -1,6 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 import { SEVERITIES, SEVERITY_LABELS, SeverityCount } from './models';
-import { NOT_MATCHED_YET_TEXT } from './target-matching';
+import { NO_ADVISORY_DATA_TEXT } from './target-matching';
 
 @Component({
   selector: 'app-severity-summary',
@@ -9,7 +9,7 @@ import { NOT_MATCHED_YET_TEXT } from './target-matching';
 })
 export class SeveritySummary {
   protected readonly severities = SEVERITIES;
-  protected readonly notMatchedYetText = NOT_MATCHED_YET_TEXT;
+  protected readonly noAdvisoryDataText = NO_ADVISORY_DATA_TEXT;
   protected readonly labels = SEVERITY_LABELS;
   readonly counts = input.required<SeverityCount | null>();
 

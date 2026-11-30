@@ -33,21 +33,8 @@ export class SourceCard {
     this.source().id === 'epss' ? 'scores of' : 'version',
   );
 
-  protected ecosystemId(ecosystem: string): string {
-    return `${this.source().id}-${ecosystem}`;
-  }
-
   protected toggleEnabled(): void {
     this.update.emit({ enabled: !this.source().enabled });
-  }
-
-  protected toggleEcosystem(ecosystem: string): void {
-    const current = this.source().ecosystems;
-    if (current.includes(ecosystem)) {
-      this.update.emit({ ecosystems: current.filter((item) => item !== ecosystem) });
-    } else {
-      this.update.emit({ ecosystems: [...current, ecosystem] });
-    }
   }
 
   protected setInterval(event: Event): void {

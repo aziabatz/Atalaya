@@ -495,8 +495,8 @@ def test_known_exploited():
     database = FakeMongo(
         {
             "vulnerabilities": [
-                {"_id": "RLSA-1", "aliases": ["CVE-2024-1"]},
-                {"_id": "DSA-2", "upstream": ["CVE-2"]},
+                {"_id": "RLSA-1", "id": "RLSA-1", "aliases": ["CVE-2024-1"]},
+                {"_id": "DSA-2", "id": "DSA-2", "upstream": ["CVE-2"]},
             ],
             "kev": [{"_id": "CVE-2024-1"}, {"_id": "CVE-2025-9"}],
         }

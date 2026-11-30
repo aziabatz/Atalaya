@@ -4,7 +4,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field, SecretStr
 
-from app import access, containers, events, leases, osv, scanner
+from app import access, containers, events, leases, osv, scanner, sources
 from app.containers import ComposeIssue, ComposePath
 from app.db import db, find_target, object_id, without_id
 from app.groups import check_group_ids
@@ -290,16 +290,22 @@ async def run_scan(database, target: dict[str, Any], trigger: ScanTrigger) -> Sc
     finished = datetime.now(UTC)
 
     if result:
-        target_changes = await store_successful_scan(database, target_id, result, finished)
+        target_changes = {}
         outcome = {"status": "ok", "packages": len(result.packages), "error": None}
     else:
         target_changes = {"last_status": "error", "last_error": error}
         outcome = {"status": "error", "packages": None, "error": error}
 
-    await database["targets"].update_one(
-        {"_id": target["_id"]}, {"$set": {**target_changes, "last_scan": finished}}
-    )
+    async with leases.lease(
+        database, osv.match_lease_key(target["_id"]), osv.MATCH_LEASE, wait=True
+    ):
+        if result:
+            target_changes = await store_successful_scan(database, target_id, result, finished)
+        await database["targets"].update_one(
+            {"_id": target["_id"]}, {"$set": {**target_changes, "last_scan": finished}}
+        )
     if result:
+        await sources.sync_advisories_if_missing(database, result.os)
         await osv.match_target(database, target)
 
     scan = {

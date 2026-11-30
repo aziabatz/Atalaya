@@ -11,7 +11,7 @@ import { loadedItems } from '../../shared/resource';
 import { inputValue } from '../../shared/dom-events';
 import { OsIcon } from '../../shared/os-icon';
 import { SeveritySummary } from '../../shared/severity-summary';
-import { hasBeenMatched, NOT_MATCHED_YET_TEXT } from '../../shared/target-matching';
+import { hasBeenMatched, NO_ADVISORY_DATA_TEXT } from '../../shared/target-matching';
 import { AddTarget } from './add-target';
 import { EditTarget } from './edit-target';
 
@@ -48,7 +48,7 @@ export class TargetList {
 
   protected readonly inputValue = inputValue;
   protected readonly hasBeenMatched = hasBeenMatched;
-  protected readonly notMatchedYetText = NOT_MATCHED_YET_TEXT;
+  protected readonly noAdvisoryDataText = NO_ADVISORY_DATA_TEXT;
   protected readonly findingsComparator = new TargetFindingsComparator();
 
   readonly group = input<string>();

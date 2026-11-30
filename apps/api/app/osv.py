@@ -1,24 +1,18 @@
 import asyncio
-import io
-import json
 import re
-import urllib.parse
-import urllib.request
-import zipfile
+from collections import defaultdict
 from collections.abc import AsyncIterable, Callable, Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from functools import lru_cache
 from typing import Any
 
 from bson import ObjectId
-from pymongo import ReplaceOne
 from univers.versions import AlpineLinuxVersion, DebianVersion, RpmVersion
 
-from app import events, findings, leases
+from app import events, feeds, findings, leases, oval
+from app.scanner import OsInfo, osv_ecosystem
 
-DUMP_URL = "https://osv-vulnerabilities.storage.googleapis.com/{ecosystem}/all.zip"
-DOWNLOAD_TIMEOUT = 300
-BULK_WRITE_BATCH_SIZE = 1000
 SUMMARY_FALLBACK_LENGTH = 200
 MATCH_LEASE = timedelta(minutes=10)
 
@@ -42,12 +36,16 @@ VERSION_CLASSES_BY_ECOSYSTEM_FAMILY: dict[str, type] = {
     "Alpine": ApkVersionAvoidingTextComparisonInGeAndLe,
 }
 
+FAMILIES_WHOSE_OSV_NAMES_BINARY_PACKAGES = {"Red Hat"}
+FAMILIES_WHOSE_OVAL_NAMES_SOURCE_PACKAGES = {"Debian"}
 FAMILIES_WHOSE_ADVISORIES_NEVER_CARRY_AN_EPOCH = {"SUSE", "openSUSE"}
 
 SLE_PRODUCT = r"Server(?: for SAP Applications)?|Desktop"
 SLE_MODULE = r"Module for .+"
 SLE_ANY_SERVICE_PACK = r"\d+(?: SP\d+)?|\d+\.\d+"
 SLE_OPTIONAL_LTSS_CHANNEL = r"(?:-LTSS)?"
+
+RED_HAT_RELEASE = re.compile(r"^Red Hat:enterprise_linux:(\d+)(?:[.:]|$)")
 
 SEVERITY_WORDS = {
     "critical": "critical",
@@ -89,37 +87,21 @@ def fold_sle_ecosystem_into_service_pack(ecosystem: str) -> str:
     return f"SUSE:Linux Enterprise {service_pack}"
 
 
+def fold_ecosystem(ecosystem: str) -> str:
+    red_hat = RED_HAT_RELEASE.match(ecosystem)
+    if red_hat:
+        return f"Red Hat:{red_hat.group(1)}"
+    return fold_sle_ecosystem_into_service_pack(ecosystem)
+
+
 def advisory_ecosystem_filter(host_ecosystem: str) -> str | re.Pattern[str]:
+    if ecosystem_family(host_ecosystem) == "Red Hat":
+        major = host_ecosystem.removeprefix("Red Hat:")
+        return re.compile(rf"^Red Hat:(?:enterprise_linux:)?{re.escape(major)}(?:[.:]|$)")
     service_pack = sle_service_pack(host_ecosystem)
     if service_pack is None:
         return host_ecosystem
     return sle_products_and_modules_pattern(re.escape(service_pack))
-
-
-def download_dump(ecosystem: str) -> list[dict[str, Any]]:
-    url = DUMP_URL.format(ecosystem=urllib.parse.quote(ecosystem))
-    with urllib.request.urlopen(url, timeout=DOWNLOAD_TIMEOUT) as response:
-        archive_bytes = response.read()
-    with zipfile.ZipFile(io.BytesIO(archive_bytes)) as archive:
-        return [json.loads(archive.read(name)) for name in archive.namelist()]
-
-
-async def sync_ecosystem(database, ecosystem: str) -> int:
-    advisories = await asyncio.to_thread(download_dump, ecosystem)
-    now = datetime.now(UTC)
-    replacements = [
-        ReplaceOne(
-            {"_id": advisory["id"]},
-            {**advisory, "_ecosystem": ecosystem, "_synced": now},
-            upsert=True,
-        )
-        for advisory in advisories
-    ]
-    collection = database["vulnerabilities"]
-    for start in range(0, len(replacements), BULK_WRITE_BATCH_SIZE):
-        batch = replacements[start : start + BULK_WRITE_BATCH_SIZE]
-        await collection.bulk_write(batch, ordered=False)
-    return len(advisories)
 
 
 def version_class(ecosystem: str) -> type | None:
@@ -188,10 +170,17 @@ def is_for_another_module_stream(advisory: dict[str, Any], installed_version: st
 
 
 @dataclass
-class InstalledSource:
+class InstalledPackage:
     version: Any
     raw_version: str
     host_ecosystem: str
+    source_name: str
+
+
+def package_name_in_osv(package: dict[str, Any]) -> str:
+    if ecosystem_family(package["ecosystem"]) in FAMILIES_WHOSE_OSV_NAMES_BINARY_PACKAGES:
+        return package["name"]
+    return package["source_name"]
 
 
 def advisories_carry_epochs(ecosystem: str) -> bool:
@@ -208,22 +197,23 @@ def comparable_source_version(package: dict[str, Any]) -> str:
     return source_version
 
 
-def highest_installed_source_versions(
+def highest_installed_versions(
     packages: Iterable[dict[str, Any]],
-) -> dict[tuple[str, str], InstalledSource]:
-    installed: dict[tuple[str, str], InstalledSource] = {}
+) -> dict[tuple[str, str], InstalledPackage]:
+    installed: dict[tuple[str, str], InstalledPackage] = {}
     for package in packages:
         parse = version_class(package["ecosystem"])
         if not parse:
             continue
-        ecosystem = fold_sle_ecosystem_into_service_pack(package["ecosystem"])
-        key = (ecosystem, package["source_name"])
+        ecosystem = fold_ecosystem(package["ecosystem"])
+        key = (ecosystem, package_name_in_osv(package))
         version = parse(comparable_source_version(package))
         if key not in installed or version > installed[key].version:
-            installed[key] = InstalledSource(
+            installed[key] = InstalledPackage(
                 version=version,
                 raw_version=package["source_version"],
                 host_ecosystem=package["ecosystem"],
+                source_name=package["source_name"],
             )
     return installed
 
@@ -249,44 +239,53 @@ def advisory_summary(advisory: dict[str, Any]) -> str:
 
 
 def new_finding(
-    advisory: dict[str, Any], source_name: str, installed: InstalledSource, ranges: list
+    advisory: dict[str, Any],
+    ecosystem: str,
+    package: str,
+    installed: str,
+    fixed: str | None,
 ) -> dict[str, Any]:
     return {
         "vulnerability": advisory["id"],
         "summary": advisory_summary(advisory),
         "cves": advisory_cves(advisory),
         "severity": severity(advisory),
-        "ecosystem": installed.host_ecosystem,
-        "package": source_name,
-        "installed": installed.raw_version,
-        "fixed": last_fixed_version(ranges),
+        "ecosystem": ecosystem,
+        "package": package,
+        "installed": installed,
+        "fixed": fixed,
         "published": advisory.get("published"),
     }
 
 
 def finding_for_first_affected_package(
-    advisory: dict[str, Any], installed: dict[tuple[str, str], InstalledSource]
+    advisory: dict[str, Any], installed: dict[tuple[str, str], InstalledPackage]
 ) -> dict[str, Any] | None:
     for affected in advisory.get("affected", []):
         package = affected.get("package", {})
-        ecosystem = fold_sle_ecosystem_into_service_pack(package.get("ecosystem", ""))
-        source_name = package.get("name")
-        key = (ecosystem, source_name)
+        ecosystem = fold_ecosystem(package.get("ecosystem", ""))
+        key = (ecosystem, package.get("name"))
         if key not in installed:
             continue
-        source = installed[key]
-        if is_for_another_module_stream(advisory, source.raw_version):
+        installed_package = installed[key]
+        if is_for_another_module_stream(advisory, installed_package.raw_version):
             continue
         ranges = affected.get("ranges", [])
-        if in_ranges(source.version, ranges, version_class(ecosystem)):
-            return new_finding(advisory, source_name, source, ranges)
+        if in_ranges(installed_package.version, ranges, version_class(ecosystem)):
+            return new_finding(
+                advisory,
+                ecosystem=installed_package.host_ecosystem,
+                package=installed_package.source_name,
+                installed=installed_package.raw_version,
+                fixed=last_fixed_version(ranges),
+            )
     return None
 
 
 def match(
     packages: Iterable[dict[str, Any]], advisories: Iterable[dict[str, Any]]
 ) -> list[dict[str, Any]]:
-    installed = highest_installed_source_versions(packages)
+    installed = highest_installed_versions(packages)
     matched = []
     for advisory in advisories:
         finding = finding_for_first_affected_package(advisory, installed)
@@ -344,29 +343,102 @@ def match_lease_key(target_id: Any) -> str:
 async def match_target(database, target: dict[str, Any]) -> None:
     key = match_lease_key(target["_id"])
     async with leases.lease(database, key, MATCH_LEASE, wait=True):
-        await match_target_holding_lease(database, target)
+        current_target = await database["targets"].find_one({"_id": target["_id"]})
+        if current_target:
+            await match_target_holding_lease(database, current_target)
 
 
-async def advisories_for(database, packages: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    source_names = sorted({package["source_name"] for package in packages})
+async def advisories_for(
+    database, feed: feeds.Feed, packages: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    names = {package["source_name"] for package in packages}
+    names |= {package["name"] for package in packages}
+    names.add(oval.KERNEL_PACKAGE)
     host_ecosystems = sorted({package["ecosystem"] for package in packages})
     ecosystem_filters = [advisory_ecosystem_filter(ecosystem) for ecosystem in host_ecosystems]
     query = {
+        "_ecosystem": feed.name,
         "affected": {
             "$elemMatch": {
                 "package.ecosystem": {"$in": ecosystem_filters},
-                "package.name": {"$in": source_names},
+                "package.name": {"$in": sorted(names)},
             }
-        }
+        },
     }
     return [advisory async for advisory in database["vulnerabilities"].find(query)]
 
 
+def package_named_in_oval(package: dict[str, Any]) -> dict[str, Any]:
+    if ecosystem_family(package["ecosystem"]) in FAMILIES_WHOSE_OVAL_NAMES_SOURCE_PACKAGES:
+        return {**package, "name": package["source_name"], "version": package["source_version"]}
+    return package
+
+
+def oval_host(target: dict[str, Any], packages: list[dict[str, Any]], ecosystem: str) -> oval.Host:
+    packages_by_name: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for package in packages:
+        named_package = package_named_in_oval(package)
+        packages_by_name[named_package["name"]].append(named_package)
+    return oval.Host(
+        packages_by_name=packages_by_name,
+        parse_version=lru_cache(maxsize=None)(version_class(ecosystem)),
+        running_kernel=target.get("running_kernel"),
+        enabled_modules=set(target.get("enabled_modules") or []),
+    )
+
+
+def match_oval(
+    target: dict[str, Any], packages: list[dict[str, Any]], advisories: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    ecosystem = packages[0]["ecosystem"]
+    host = oval_host(target, packages, ecosystem)
+    matched = []
+    for advisory in advisories:
+        affected = oval.first_affected_package(advisory["condition"], host)
+        if affected:
+            matched.append(
+                new_finding(
+                    advisory,
+                    ecosystem=ecosystem,
+                    package=affected.source_name,
+                    installed=affected.installed,
+                    fixed=affected.fixed,
+                )
+            )
+    return matched
+
+
+def match_target_packages(
+    target: dict[str, Any], packages: list[dict[str, Any]], advisories: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    oval_advisories = [advisory for advisory in advisories if "condition" in advisory]
+    if oval_advisories:
+        return match_oval(target, packages, oval_advisories)
+    return match(packages, advisories)
+
+
+async def has_advisories_for_release(database, target: dict[str, Any]) -> bool:
+    feed = feeds.feed_for_target(target)
+    if feed is None or not await feeds.has_advisories(database, feed):
+        return False
+    ecosystem = osv_ecosystem(OsInfo.model_validate(target["os"]))
+    query = {
+        "_ecosystem": feed.name,
+        "affected.package.ecosystem": advisory_ecosystem_filter(ecosystem),
+    }
+    return await database["vulnerabilities"].find_one(query) is not None
+
+
 async def match_target_holding_lease(database, target: dict[str, Any]) -> None:
     target_id = str(target["_id"])
+    feed = feeds.feed_for_target(target)
+    if feed is None or not await has_advisories_for_release(database, target):
+        await database["targets"].update_one({"_id": target["_id"]}, {"$set": {"findings": None}})
+        return
     packages = [package async for package in database["packages"].find({"target_id": target_id})]
-    advisories = await advisories_for(database, packages)
-    await save_findings(database, target, match(packages, advisories))
+    advisories = await advisories_for(database, feed, packages)
+    matched = await asyncio.to_thread(match_target_packages, target, packages, advisories)
+    await save_findings(database, target, matched)
     await findings.refresh_severity_summaries(database, [target_id])
 
 

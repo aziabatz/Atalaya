@@ -17,8 +17,6 @@
   font-weight: 600;
   font-size: var(--clr-base-typography-font-size-inline);
 }
-.ecosystems { display: flex; flex-wrap: wrap; gap: 0.2rem 1.2rem; }
-:host .ecosystems .clr-checkbox-wrapper { margin: 0; }
 .status {
   display: flex;
   align-items: center;

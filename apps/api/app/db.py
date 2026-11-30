@@ -57,6 +57,8 @@ async def find_target(database, target_id: str) -> dict[str, Any]:
 
 async def ensure_indexes(database) -> None:
     await database["vulnerabilities"].create_index("affected.package.name")
+    await database["vulnerabilities"].create_index("id")
+    await database["vulnerabilities"].create_index("_ecosystem")
     await database["findings"].create_index(
         [("target_id", ASCENDING), ("vulnerability", ASCENDING), ("package", ASCENDING)],
         unique=True,

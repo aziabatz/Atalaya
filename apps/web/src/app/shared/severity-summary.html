@@ -1,6 +1,6 @@
 @let severityCounts = counts();
 @if (!severityCounts) {
-  <span class="muted">{{ notMatchedYetText }}</span>
+  <span class="muted">{{ noAdvisoryDataText }}</span>
 } @else if (total() === 0) {
   <span class="muted">No findings</span>
 } @else {

@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from bson import ObjectId
+from pymongo import ReplaceOne
 from pymongo.errors import DuplicateKeyError
 
 
@@ -11,6 +12,18 @@ def field_values(value: Any) -> list[Any]:
     if isinstance(value, list):
         return value
     return [value]
+
+
+def value_at(document: Any, path: str) -> Any:
+    if isinstance(document, list):
+        values = [value_at(item, path) for item in document]
+        return [value for value in values if value is not None]
+    if not isinstance(document, dict):
+        return None
+    if path in document or "." not in path:
+        return document.get(path)
+    first, rest = path.split(".", 1)
+    return value_at(document.get(first), rest)
 
 
 def matches_regex(value: Any, condition: dict[str, Any]) -> bool:
@@ -44,6 +57,8 @@ def matches_operators(document: dict[str, Any], field: str, condition: dict[str,
 
 
 def matches_value(value: Any, condition: Any) -> bool:
+    if isinstance(condition, re.Pattern):
+        return any(isinstance(item, str) and condition.search(item) for item in field_values(value))
     if value == condition:
         return True
     return condition in field_values(value)
@@ -61,7 +76,7 @@ def matches(document: dict[str, Any], query: dict[str, Any]) -> bool:
         elif is_operator_condition(condition):
             if not matches_operators(document, field, condition):
                 return False
-        elif not matches_value(document.get(field), condition):
+        elif not matches_value(value_at(document, field), condition):
             return False
     return True
 
@@ -207,6 +222,10 @@ class FakeCollection:
     async def replace_one(self, query: dict, replacement: dict, upsert: bool = False) -> None:
         self.docs = [document for document in self.docs if not matches(document, query)]
         self.docs.append({**equality_fields(query), **copy.deepcopy(replacement)})
+
+    async def bulk_write(self, replacements: list[ReplaceOne], ordered: bool = True) -> None:
+        for replacement in replacements:
+            await self.replace_one(replacement._filter, replacement._doc)
 
     async def delete_one(self, query: dict[str, Any]) -> SimpleNamespace:
         document = self.first_match(query)

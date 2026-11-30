@@ -25,7 +25,7 @@ async def due_sources(database, now: datetime) -> list[str]:
     due = []
     for entry in sources.CATALOG.values():
         source = sources.build_source(entry, stored_by_id.get(entry.id))
-        if not sources.sync_ready(source):
+        if not source.enabled:
             continue
         if schedule.is_due(source.last_sync, source.interval_hours, now):
             due.append(source.id)

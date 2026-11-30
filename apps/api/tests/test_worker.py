@@ -1,7 +1,7 @@
 import asyncio
 from datetime import UTC, datetime, timedelta
 
-from app import events, leases, osv, schedule, sources, worker
+from app import events, leases, osv, schedule, worker
 from app.schedule import ScheduleSettings, is_due
 from tests.fakes import FakeMongo
 
@@ -16,17 +16,20 @@ def test_is_due():
 
 def test_due_sources_skips_disabled_removed_and_recent():
     database = FakeMongo()
-    osv_synced_before_its_6_hours = {"_id": "osv", "last_sync": NOW - timedelta(hours=7)}
+    advisories_synced_before_their_6_hours = {
+        "_id": "advisories",
+        "last_sync": NOW - timedelta(hours=7),
+    }
     kev_synced_recently = {"_id": "kev", "last_sync": NOW - timedelta(hours=1)}
     source_removed_from_the_catalog = {"_id": "nvd", "enabled": True}
     database["sources"].docs = [
-        osv_synced_before_its_6_hours,
+        advisories_synced_before_their_6_hours,
         kev_synced_recently,
         source_removed_from_the_catalog,
     ]
-    assert asyncio.run(worker.due_sources(database, NOW)) == ["osv", "epss"]
+    assert asyncio.run(worker.due_sources(database, NOW)) == ["advisories", "epss"]
 
-    osv_synced_before_its_6_hours["ecosystems"] = []
+    advisories_synced_before_their_6_hours["enabled"] = False
     assert asyncio.run(worker.due_sources(database, NOW)) == ["epss"]
 
 
@@ -43,13 +46,6 @@ def test_due_targets():
     assert len(asyncio.run(worker.due_targets(database, hourly, NOW))) == 3
     off = ScheduleSettings(scans_enabled=False)
     assert asyncio.run(worker.due_targets(database, off, NOW)) == []
-
-
-def test_sync_ready():
-    entry = sources.CATALOG["osv"]
-    assert sources.sync_ready(sources.build_source(entry, None))
-    assert not sources.sync_ready(sources.build_source(entry, {"ecosystems": []}))
-    assert not sources.sync_ready(sources.build_source(entry, {"enabled": False}))
 
 
 def test_lease_excludes_others_until_released_or_expired():

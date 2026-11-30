@@ -6,7 +6,7 @@ import { FINDING_STATUS_TEXT } from '../../shared/finding-status';
 import { osvUrl } from '../../shared/format';
 import { Finding, Target } from '../../shared/models';
 import { SeverityLabel } from '../../shared/severity-label';
-import { hasBeenMatched, NOT_MATCHED_YET_TEXT } from '../../shared/target-matching';
+import { hasBeenMatched, NO_ADVISORY_DATA_TEXT } from '../../shared/target-matching';
 
 @Component({
   selector: 'app-target-findings-tab',
@@ -21,7 +21,7 @@ export class TargetFindingsTab {
 
   protected readonly osvUrl = osvUrl;
   protected readonly hasBeenMatched = hasBeenMatched;
-  protected readonly notMatchedYetText = NOT_MATCHED_YET_TEXT;
+  protected readonly noAdvisoryDataText = NO_ADVISORY_DATA_TEXT;
   protected readonly statusText = FINDING_STATUS_TEXT;
   protected readonly descending = ClrDatagridSortOrder.DESC;
   protected readonly severityComparator = new SeverityComparator();
