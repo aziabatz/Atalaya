@@ -1,0 +1,74 @@
+<div class="page-header">
+  <h2>Dashboard</h2>
+</div>
+
+<div class="stats">
+  <a class="card clickable stat" routerLink="/targets">
+    <div class="card-block">
+      <div class="stat-label">Targets</div>
+      <div class="stat-row">
+        <div class="stat-value">{{ targetList().length }}</div>
+        @if (osIcons.enabled()) {
+          <div class="systems">
+            @for (system of systems(); track system.id) {
+              <span class="system" [title]="systemTitle(system)">
+                <app-os-icon [os]="system.os" [brand]="true" />
+                @if (system.count > 1) {
+                  <span class="system-count">{{ system.count }}</span>
+                }
+              </span>
+            }
+            @if (otherSystems()) {
+              <span class="muted small">+{{ otherSystems() }}</span>
+            }
+          </div>
+        }
+      </div>
+      <div class="stat-foot muted">
+        {{ unscanned() }} not scanned · {{ packageCount() | number }} packages
+      </div>
+    </div>
+  </a>
+  <a class="card clickable stat" routerLink="/findings">
+    <div class="card-block">
+      <div class="stat-label" title="Open or acknowledged">Active findings</div>
+      <div class="stat-value">{{ active().length }}</div>
+      <div class="stat-foot muted">
+        {{ cveCount() | number }} CVE · {{ withFix() }} with a fix available
+      </div>
+      <div
+        class="stat-foot muted"
+        title="Mean time to fix: from detection to fixed, for the findings fixed in the last 30 days"
+      >
+        {{ fixedLastWeek() }} fixed in the last 7 days@if (meanDaysToFix() !== null) {
+          · MTTF {{ meanDaysToFix() | number: '1.0-1' }} d
+        }
+      </div>
+    </div>
+  </a>
+  <a class="card clickable stat critical" [class.hot]="bySeverity().critical" routerLink="/findings">
+    <div class="card-block">
+      <div class="stat-label">Critical</div>
+      <div class="stat-value">{{ bySeverity().critical }}</div>
+      <div class="stat-foot muted">
+        {{ bySeverity().high }} high severity · {{ kevCount() }} known exploited
+      </div>
+    </div>
+  </a>
+  <a class="card clickable stat" [class.warn]="failedScans()" routerLink="/scans">
+    <div class="card-block">
+      <div class="stat-label">Failed scans</div>
+      <div class="stat-value">{{ failedScans() }}</div>
+      <div class="stat-foot muted">in the last 24 h</div>
+    </div>
+  </a>
+</div>
+
+<div class="card trend" app-trend-card></div>
+
+<div class="grid">
+  <div class="card" app-severity-breakdown-card [counts]="bySeverity()" [total]="active().length"></div>
+  <div class="card" app-riskiest-targets-card [targets]="riskiestTargets()"></div>
+  <div class="card wide" app-urgent-findings-card [findings]="urgentFindings()"></div>
+  <div class="card" app-latest-scans-card [scans]="recentScans()"></div>
+</div>

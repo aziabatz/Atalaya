@@ -1,0 +1,96 @@
+<clr-modal [clrModalOpen]="open()" (clrModalOpenChange)="close()" clrModalSize="lg">
+  <h3 class="modal-title">Add host</h3>
+  <div class="modal-body">
+    <app-wizard-steps [steps]="steps" [currentIndex]="stepIndex()" />
+
+    @if (error()) {
+      <div class="alert alert-danger alert-sm" role="alert">
+        <div class="alert-items">
+          <div class="alert-item static">
+            <div class="alert-icon-wrapper">
+              <cds-icon class="alert-icon" shape="error-standard"></cds-icon>
+            </div>
+            <span class="alert-text">{{ error() }}</span>
+          </div>
+        </div>
+      </div>
+    }
+
+    @switch (step()) {
+      @case ('details') {
+        <app-target-details-form
+          [groups]="groupList()"
+          [(name)]="name"
+          [(address)]="address"
+          [(port)]="port"
+          [(user)]="user"
+          [(groupIds)]="groupIds"
+        />
+      }
+
+      @case ('prepare') {
+        <app-prepare-host-step [setup]="setup()" [address]="address()" [(copied)]="copied" />
+      }
+
+      @case ('verify') {
+        @if (keys().length) {
+          <p>
+            These are the keys <strong>{{ address() }}</strong> presents right now. Compare the
+            fingerprint with the one the setup command printed on the host.
+          </p>
+          <app-host-key-choice
+            radioName="fingerprint"
+            [keys]="keys()"
+            [(fingerprint)]="fingerprint"
+            [(confirmed)]="confirmed"
+          />
+        } @else {
+          <span class="spinner spinner-inline"></span> Reading the host's SSH keys…
+        }
+      }
+
+      @case ('done') {
+        <app-first-scan-result
+          [busy]="busy()"
+          [scan]="scan()"
+          [name]="name()"
+          [user]="user()"
+          (leave)="close()"
+        />
+      }
+    }
+  </div>
+
+  <div class="modal-footer">
+    @switch (step()) {
+      @case ('details') {
+        <button type="button" class="btn btn-outline" (click)="close()">Cancel</button>
+        <button type="button" class="btn btn-primary" [disabled]="!detailsValid()" (click)="toPrepare()">
+          Next
+        </button>
+      }
+      @case ('prepare') {
+        <button type="button" class="btn btn-outline" (click)="go('details')">Back</button>
+        <button type="button" class="btn btn-primary" [disabled]="!setup()" (click)="toVerify()">
+          The host is ready
+        </button>
+      }
+      @case ('verify') {
+        <button type="button" class="btn btn-outline" (click)="go('prepare')">Back</button>
+        <button
+          type="button"
+          class="btn btn-primary"
+          [disabled]="!confirmed() || !fingerprint()"
+          (click)="submit()"
+        >
+          Add and scan
+        </button>
+      }
+      @case ('done') {
+        <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="close()">
+          Close
+        </button>
+      }
+    }
+  </div>
+</clr-modal>

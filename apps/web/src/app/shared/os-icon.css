@@ -1,0 +1,12 @@
+:host {
+  display: inline-flex;
+  flex: none;
+  vertical-align: middle;
+}
+svg, cds-icon {
+  width: var(--os-icon-size, 1.1rem);
+  height: var(--os-icon-size, 1.1rem);
+}
+svg { fill: currentColor; }
+svg.brand { fill: var(--brand); }
+:host-context([cds-theme='dark']) svg.brand.dark { fill: currentColor; }

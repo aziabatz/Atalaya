@@ -1,0 +1,55 @@
+@let host = target();
+<div class="card-block">
+  <dl>
+    <div>
+      <dt>Last scan</dt>
+      <dd>
+        @if (!host.last_scan) {
+          <span class="muted">Never</span>
+        } @else {
+          @if (host.last_status === 'error') {
+            <span class="error" [title]="host.last_error ?? ''">Error</span>
+          }
+          {{ host.last_scan | date: 'dd/MM/yyyy HH:mm' }}
+        }
+      </dd>
+    </div>
+    <div>
+      <dt>Packages</dt>
+      <dd>{{ host.packages === null ? '—' : (host.packages | number) }}</dd>
+    </div>
+    <div>
+      <dt>Active findings</dt>
+      <dd><app-severity-summary [counts]="host.findings" /></dd>
+    </div>
+    <div>
+      <dt>Host fingerprint</dt>
+      <dd class="mono small">{{ host.host_key_fingerprint }}</dd>
+    </div>
+    <div>
+      <dt>Groups</dt>
+      <dd>{{ groupNamesText() }}</dd>
+    </div>
+    <div>
+      <dt>Compose files</dt>
+      <dd>
+        @if (host.compose_paths.length) {
+          <span class="mono small" [title]="composePathsTooltip()">
+            {{ firstComposePath() }}
+            @if (otherComposePaths() > 0) {
+              <span class="muted">+{{ otherComposePaths() }}</span>
+            }
+          </span>
+        } @else {
+          <span class="muted">None</span>
+        }
+        <button type="button" class="btn btn-link btn-sm inline" (click)="editCompose.emit()">
+          Edit
+        </button>
+      </dd>
+    </div>
+  </dl>
+  @if (showLastError()) {
+    <p class="mono small error">{{ host.last_error }}</p>
+  }
+</div>

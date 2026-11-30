@@ -1,0 +1,203 @@
+<h4 class="card-title">Email</h4>
+<div class="clr-toggle-wrapper">
+  <input
+    type="checkbox"
+    id="n-email"
+    class="clr-toggle"
+    [checked]="email().enabled"
+    (change)="set('enabled', checked($event))"
+  />
+  <label for="n-email">Send email</label>
+</div>
+
+<dl class="fields">
+  <dt><label for="n-interval">Frequency</label></dt>
+  <dd>
+    <div class="clr-select-wrapper">
+      <select id="n-interval" class="clr-select" (change)="setIntervalDays($event)">
+        @for (option of intervalOptions; track option.days) {
+          <option [value]="option.days" [selected]="option.days === email().interval_days">
+            {{ option.text }}
+          </option>
+        }
+      </select>
+    </div>
+    <p class="muted small">
+      New alerts wait and are sent together. Never more than one email in 24 hours: a successful
+      test or a failed alert email also counts. Alerts still waiting are lost if email is turned off.
+    </p>
+  </dd>
+
+  <dt>Authentication</dt>
+  <dd>
+    @for (option of authOptions; track option.value) {
+      <div class="clr-radio-wrapper">
+        <input
+          type="radio"
+          class="clr-radio"
+          name="n-auth"
+          [id]="'n-auth-' + option.value"
+          [checked]="email().auth === option.value"
+          (change)="set('auth', option.value)"
+        />
+        <label [for]="'n-auth-' + option.value">{{ option.text }}</label>
+      </div>
+    }
+  </dd>
+</dl>
+
+@if (email().auth === 'relay') {
+  <div class="alert alert-warning alert-sm" role="alert">
+    <div class="alert-items">
+      <div class="alert-item static">
+        <div class="alert-icon-wrapper">
+          <cds-icon class="alert-icon" shape="warning-standard"></cds-icon>
+        </div>
+        <span class="alert-text">
+          Mail is sent without authentication. The relay must only accept it from
+          trusted addresses (such as Atalaya's), or anyone could send mail through it.
+          It may also be rejected or marked as spam if the relay is not allowed to send
+          for the sender's domain.
+        </span>
+      </div>
+    </div>
+  </div>
+}
+
+<dl class="fields">
+  <dt><label for="n-host">SMTP server</label></dt>
+  <dd class="row">
+    <input
+      id="n-host"
+      class="clr-input mono grow"
+      placeholder="smtp.example.org"
+      [value]="email().host"
+      (input)="set('host', text($event))"
+    />
+    <input
+      class="clr-input port"
+      type="number"
+      min="1"
+      max="65535"
+      aria-label="Port"
+      [value]="email().port"
+      (input)="setPort($event)"
+    />
+  </dd>
+
+  <dt><label for="n-security">Security</label></dt>
+  <dd>
+    <div class="clr-select-wrapper">
+      <select id="n-security" class="clr-select" (change)="setSecurity($event)">
+        <option value="starttls" [selected]="email().security === 'starttls'">STARTTLS</option>
+        <option value="tls" [selected]="email().security === 'tls'">Implicit TLS</option>
+        <option value="none" [selected]="email().security === 'none'">None</option>
+      </select>
+    </div>
+  </dd>
+
+  @if (email().auth === 'password') {
+    <dt><label for="n-user">Username</label></dt>
+    <dd>
+      <input
+        id="n-user"
+        class="clr-input mono"
+        autocomplete="off"
+        [value]="email().username"
+        (input)="set('username', text($event))"
+      />
+    </dd>
+    <dt><label for="n-password">Password</label></dt>
+    <dd>
+      <app-secret-field fieldId="n-password" [stored]="email().has_password" [(edit)]="passwordEdit" />
+    </dd>
+  }
+
+  @if (email().auth === 'oauth2') {
+    <dt><label for="n-token-url">Token URL</label></dt>
+    <dd>
+      <input
+        id="n-token-url"
+        class="clr-input mono wide"
+        placeholder="https://login.microsoftonline.com/<tenant>/oauth2/v2.0/token"
+        [value]="email().oauth_token_url"
+        (input)="set('oauth_token_url', text($event))"
+      />
+    </dd>
+    <dt><label for="n-client-id">Client ID</label></dt>
+    <dd>
+      <input
+        id="n-client-id"
+        class="clr-input mono wide"
+        autocomplete="off"
+        [value]="email().oauth_client_id"
+        (input)="set('oauth_client_id', text($event))"
+      />
+    </dd>
+    <dt><label for="n-client-secret">Client secret</label></dt>
+    <dd>
+      <app-secret-field fieldId="n-client-secret" [stored]="email().has_oauth_client_secret" [(edit)]="clientSecretEdit" />
+    </dd>
+    <dt><label for="n-scope">Scope</label></dt>
+    <dd>
+      <input
+        id="n-scope"
+        class="clr-input mono wide"
+        placeholder="https://outlook.office365.com/.default"
+        [value]="email().oauth_scope"
+        (input)="set('oauth_scope', text($event))"
+      />
+    </dd>
+    <dt><label for="n-mailbox">Mailbox</label></dt>
+    <dd>
+      <input
+        id="n-mailbox"
+        class="clr-input mono"
+        placeholder="The sender"
+        [value]="email().username"
+        (input)="set('username', text($event))"
+      />
+    </dd>
+  }
+</dl>
+@if (email().auth === 'oauth2') {
+  <p class="muted small">
+    XOAUTH2 with the client-credentials flow (for example Microsoft 365, with an app
+    allowed to send as the mailbox). Google service accounts need a signed JWT and are not
+    supported.
+  </p>
+}
+
+<dl class="fields">
+  <dt><label for="n-from">From</label></dt>
+  <dd>
+    <input
+      id="n-from"
+      class="clr-input mono"
+      placeholder="atalaya@example.org"
+      [value]="email().from_address"
+      (input)="set('from_address', text($event))"
+    />
+  </dd>
+  <dt><label for="n-to">Recipients</label></dt>
+  <dd>
+    <textarea
+      id="n-to"
+      class="clr-textarea mono wide"
+      rows="2"
+      placeholder="One address per line"
+      [value]="recipients()"
+      (input)="recipients.set(text($event))"
+    ></textarea>
+  </dd>
+  <dt><label for="n-prefix">Subject prefix</label></dt>
+  <dd>
+    <input
+      id="n-prefix"
+      class="clr-input"
+      [value]="email().subject_prefix"
+      (input)="set('subject_prefix', text($event))"
+    />
+  </dd>
+</dl>
+<ng-content />

@@ -1,0 +1,146 @@
+<a class="back" routerLink="/targets">
+  <cds-icon shape="angle" direction="left"></cds-icon> Targets
+</a>
+
+@if (target.error()) {
+  <div class="alert alert-danger alert-sm" role="alert">
+    <div class="alert-items">
+      <div class="alert-item static">
+        <div class="alert-icon-wrapper">
+          <cds-icon class="alert-icon" shape="error-standard"></cds-icon>
+        </div>
+        <span class="alert-text">
+          {{ loadErrorText() }}
+        </span>
+      </div>
+    </div>
+  </div>
+} @else if (target.hasValue()) {
+  @let currentTarget = target.value();
+  <div class="page-header">
+    <div>
+      <h2 class="title"><app-os-icon [os]="currentTarget.os" [brand]="true" />{{ currentTarget.name }}</h2>
+      <p class="subtitle muted">
+        {{ currentTarget.os?.pretty_name ?? 'Unknown system' }} ·
+        <span class="mono">{{ currentTarget.user }}&#64;{{ currentTarget.address }}:{{ currentTarget.port }}</span>
+      </p>
+    </div>
+    <div class="page-actions">
+      <clr-dropdown>
+        <button
+          type="button"
+          class="btn btn-outline btn-icon"
+          title="Export"
+          aria-label="Export"
+          clrDropdownTrigger
+        >
+          <cds-icon shape="download"></cds-icon>
+        </button>
+        <clr-dropdown-menu clrPosition="bottom-right" *clrIfOpen>
+          <a clrDropdownItem [href]="exportUrl('packages')" download>Export packages</a>
+          <a clrDropdownItem [href]="exportUrl('findings')" download>Export findings</a>
+        </clr-dropdown-menu>
+      </clr-dropdown>
+      <button
+        type="button"
+        class="btn btn-outline btn-icon"
+        title="Edit connection"
+        aria-label="Edit connection"
+        [disabled]="scanning()"
+        (click)="editing.set(currentTarget)"
+      >
+        <cds-icon shape="pencil"></cds-icon>
+      </button>
+      <button
+        type="button"
+        class="btn btn-primary btn-icon"
+        title="Scan now"
+        aria-label="Scan now"
+        [disabled]="scanning()"
+        (click)="scan(currentTarget)"
+      >
+        @if (scanning()) {
+          <span class="spinner spinner-inline"></span>
+        } @else {
+          <cds-icon shape="refresh"></cds-icon>
+        }
+      </button>
+    </div>
+  </div>
+
+  @if (scanError()) {
+    <div class="alert alert-danger alert-sm" role="alert">
+      <div class="alert-items">
+        <div class="alert-item static">
+          <div class="alert-icon-wrapper">
+            <cds-icon class="alert-icon" shape="error-standard"></cds-icon>
+          </div>
+          <span class="alert-text">{{ scanError() }}</span>
+        </div>
+      </div>
+    </div>
+  }
+
+  <div
+    class="card facts"
+    app-target-facts
+    [target]="currentTarget"
+    [groups]="targetGroups()"
+    (editCompose)="editingCompose.set(currentTarget)"
+  ></div>
+
+  <clr-tabs>
+    <clr-tab>
+      <button clrTabLink>Packages</button>
+      <clr-tab-content *clrIfActive="initialTab() === 'packages'">
+        <app-target-packages-tab
+          [target]="currentTarget"
+          [packages]="packageList()"
+          [loading]="packages.isLoading()"
+          [(search)]="packageSearch"
+          [(filter)]="packageFilter"
+        />
+      </clr-tab-content>
+    </clr-tab>
+
+    <clr-tab>
+      <button clrTabLink>Findings ({{ activeFindings().length }})</button>
+      <clr-tab-content *clrIfActive="initialTab() === 'findings'">
+        <app-target-findings-tab
+          [target]="currentTarget"
+          [findings]="activeFindings()"
+          [loading]="findings.isLoading()"
+        />
+      </clr-tab-content>
+    </clr-tab>
+
+    <clr-tab>
+      <button clrTabLink>
+        Containers
+        @if (currentTarget.containers !== null) {
+          ({{ currentTarget.containers }})
+        }
+      </button>
+      <clr-tab-content *clrIfActive="initialTab() === 'containers'">
+        <app-target-containers-tab
+          [target]="currentTarget"
+          [containers]="containerList()"
+          [loading]="containers.isLoading()"
+          (editCompose)="editingCompose.set(currentTarget)"
+        />
+      </clr-tab-content>
+    </clr-tab>
+
+    <clr-tab>
+      <button clrTabLink>Scans</button>
+      <clr-tab-content *clrIfActive="initialTab() === 'scans'">
+        <app-target-scans-tab [scans]="scanList()" [loading]="scans.isLoading()" />
+      </clr-tab-content>
+    </clr-tab>
+  </clr-tabs>
+
+  <app-edit-target [(target)]="editing" (saved)="target.reload()" />
+  <app-compose-paths [(target)]="editingCompose" (saved)="target.reload()" />
+} @else {
+  <div class="loading"><span class="spinner spinner-inline"></span> Loading…</div>
+}

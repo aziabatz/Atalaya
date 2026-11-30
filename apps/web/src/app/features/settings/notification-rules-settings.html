@@ -1,0 +1,66 @@
+<h4 class="card-title">Notify on</h4>
+<dl class="fields">
+  <dt>New findings</dt>
+  <dd>
+    <div class="clr-select-wrapper">
+      <select class="clr-select" aria-label="Minimum severity" (change)="setMinSeverity($event)">
+        @for (option of severityOptions; track option.value) {
+          <option [value]="option.value" [selected]="option.value === rules().min_severity">
+            {{ option.text }}
+          </option>
+        }
+      </select>
+    </div>
+    <div class="clr-checkbox-wrapper">
+      <input
+        type="checkbox"
+        id="n-kev"
+        class="clr-checkbox"
+        [checked]="rules().kev_only"
+        (change)="set('kev_only', checked($event))"
+      />
+      <label for="n-kev">Only known exploited vulnerabilities (CISA KEV)</label>
+    </div>
+    <div class="clr-checkbox-wrapper">
+      <input
+        type="checkbox"
+        id="n-first"
+        class="clr-checkbox"
+        [checked]="rules().first_match"
+        (change)="set('first_match', checked($event))"
+      />
+      <label for="n-first">Include a target's first match</label>
+    </div>
+    <p class="muted small">
+      A new target's first match reports all of its findings at once; it is skipped by
+      default.
+    </p>
+  </dd>
+
+  <dt>Failures</dt>
+  <dd>
+    <div class="clr-checkbox-wrapper">
+      <input
+        type="checkbox"
+        id="n-scan"
+        class="clr-checkbox"
+        [checked]="rules().scan_failures"
+        (change)="set('scan_failures', checked($event))"
+      />
+      <label for="n-scan">Failed scans</label>
+    </div>
+    <div class="clr-checkbox-wrapper">
+      <input
+        type="checkbox"
+        id="n-sync"
+        class="clr-checkbox"
+        [checked]="rules().sync_failures"
+        (change)="set('sync_failures', checked($event))"
+      />
+      <label for="n-sync">Failed source syncs</label>
+    </div>
+  </dd>
+</dl>
+<p class="muted small">
+  The webhook receives what happened in each minute. Email has its own frequency.
+</p>

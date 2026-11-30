@@ -1,0 +1,8 @@
+:host { display: block; margin-top: 1rem; }
+.card { margin-top: 0; }
+.card-footer .btn { margin: 0; }
+.card-footer { display: flex; align-items: center; gap: 0.8rem; }
+.history { margin-left: auto; }
+.saved { display: inline-flex; align-items: center; gap: 0.3rem; }
+.small { font-size: 0.7rem; }
+.error { color: var(--cds-alias-status-danger); }

@@ -1,0 +1,50 @@
+<clr-modal [clrModalOpen]="open()" (clrModalOpenChange)="close()" clrModalSize="md">
+  <h3 class="modal-title">
+    {{ actionText() }}
+    {{ findingsText() }}
+  </h3>
+  <div class="modal-body">
+    @if (error()) {
+      <div class="alert alert-danger alert-sm" role="alert">
+        <div class="alert-items">
+          <div class="alert-item static">
+            <div class="alert-icon-wrapper">
+              <cds-icon class="alert-icon" shape="error-standard"></cds-icon>
+            </div>
+            <span class="alert-text">{{ error() }}</span>
+          </div>
+        </div>
+      </div>
+    }
+    <div class="fields">
+      <label for="t-comment">Comment</label>
+      <textarea
+        id="t-comment"
+        class="clr-textarea"
+        rows="3"
+        maxlength="1000"
+        placeholder="Optional"
+        [value]="comment()"
+        (input)="comment.set(inputValue($event))"
+      ></textarea>
+      <label for="t-until">Until</label>
+      <div>
+        <input
+          id="t-until"
+          type="date"
+          class="clr-input"
+          [min]="minUntil"
+          [value]="until()"
+          (input)="until.set(inputValue($event))"
+        />
+        <div class="muted small">Optional: back to Open after this day.</div>
+      </div>
+    </div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-outline" (click)="close()">Cancel</button>
+    <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="confirm()">
+      {{ actionText() }}
+    </button>
+  </div>
+</clr-modal>

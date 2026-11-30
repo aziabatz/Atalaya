@@ -1,0 +1,11 @@
+:host { display: block; }
+.small { font-size: 0.7rem; }
+.nowrap { white-space: nowrap; }
+.error { color: var(--cds-alias-status-danger); }
+.ellipsis {
+  display: block;
+  max-width: 24rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

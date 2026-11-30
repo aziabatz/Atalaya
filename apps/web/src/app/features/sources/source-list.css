@@ -1,0 +1,7 @@
+.alert { margin-bottom: 0.6rem; }
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  gap: 1rem;
+}
+.card { margin-top: 0; display: flex; flex-direction: column; }

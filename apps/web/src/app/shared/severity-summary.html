@@ -1,0 +1,14 @@
+@let severityCounts = counts();
+@if (!severityCounts) {
+  <span class="muted">{{ notMatchedYetText }}</span>
+} @else if (total() === 0) {
+  <span class="muted">No findings</span>
+} @else {
+  <span class="counts">
+    @for (severity of severities; track severity) {
+      @if (severityCounts[severity]) {
+        <span [class]="'sev ' + severity" [title]="labels[severity]">{{ severityCounts[severity] }} {{ initial(labels[severity]) }}</span>
+      }
+    }
+  </span>
+}

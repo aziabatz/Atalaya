@@ -1,0 +1,21 @@
+<div class="keys">
+  @for (key of keys(); track key.fingerprint) {
+    <label class="key" [class.selected]="fingerprint() === key.fingerprint">
+      <input
+        type="radio"
+        [name]="radioName()"
+        [checked]="fingerprint() === key.fingerprint"
+        (change)="fingerprint.set(key.fingerprint)"
+      />
+      <span class="type">{{ key.type }}</span>
+      <span class="mono">{{ key.fingerprint }}</span>
+      @if (key.fingerprint === currentFingerprint()) {
+        <span class="muted">(current)</span>
+      }
+    </label>
+  }
+</div>
+<label class="confirm">
+  <input type="checkbox" [checked]="confirmed()" (change)="confirmed.set(!confirmed())" />
+  The fingerprint matches the one printed on the host.
+</label>

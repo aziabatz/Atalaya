@@ -1,0 +1,84 @@
+<div class="toolbar">
+  <input
+    type="search"
+    class="clr-input search"
+    placeholder="Name, source package or version"
+    aria-label="Search packages"
+    [value]="search()"
+    (input)="search.set(inputValue($event))"
+  />
+  <div class="btn-group btn-sm" role="group" aria-label="Filter packages">
+    @for (option of filters; track option.value) {
+      <button
+        type="button"
+        class="btn"
+        [class.btn-primary]="filter() === option.value"
+        [class.btn-outline]="filter() !== option.value"
+        (click)="filter.set(option.value)"
+      >
+        {{ option.text }} ({{ countByFilter()[option.value] }})
+      </button>
+    }
+  </div>
+</div>
+
+<clr-datagrid [clrDgLoading]="loading()">
+  <clr-dg-column [clrDgField]="'name'">Package</clr-dg-column>
+  <clr-dg-column [clrDgField]="'version'">Version</clr-dg-column>
+  <clr-dg-column [clrDgField]="'arch'">Arch</clr-dg-column>
+  <clr-dg-column [clrDgField]="'source_name'">Source package</clr-dg-column>
+  <clr-dg-column [clrDgSortBy]="packageFindingsComparator">Findings</clr-dg-column>
+
+  <clr-dg-placeholder>
+    @if (!target().last_scan) {
+      This target has not been scanned yet.
+    } @else {
+      No packages match this filter.
+    }
+  </clr-dg-placeholder>
+
+  <clr-dg-row *clrDgItems="let item of visiblePackages()" [clrDgItem]="item">
+    <clr-dg-cell class="mono" [class.vulnerable]="item.findings">{{ item.name }}</clr-dg-cell>
+    <clr-dg-cell class="mono small">{{ item.version }}</clr-dg-cell>
+    <clr-dg-cell class="mono small">{{ item.arch }}</clr-dg-cell>
+    <clr-dg-cell class="mono small">
+      {{ item.source_name }}
+      @if (item.source_version !== item.version) {
+        <span class="muted">{{ item.source_version }}</span>
+      }
+    </clr-dg-cell>
+    <clr-dg-cell>
+      @if (item.severity) {
+        <a
+          class="findings-link"
+          routerLink="/findings"
+          [queryParams]="{ target: target().id, q: item.source_name }"
+        >
+          <app-severity-label [severity]="item.severity" />
+          {{ item.findings }}
+        </a>
+      } @else {
+        <span class="muted">—</span>
+      }
+    </clr-dg-cell>
+
+    <clr-dg-row-detail *clrIfExpanded>
+      <dl class="detail">
+        <dt>Ecosystem</dt>
+        <dd>{{ item.ecosystem }}</dd>
+        <dt>Source</dt>
+        <dd class="mono">{{ item.source_name }} {{ item.source_version }}</dd>
+        <dt>purl</dt>
+        <dd class="mono">{{ item.purl }}</dd>
+      </dl>
+    </clr-dg-row-detail>
+  </clr-dg-row>
+
+  <clr-dg-footer>
+    <clr-dg-pagination #packagePages [clrDgPageSize]="50">
+      <clr-dg-page-size [clrPageSizeOptions]="[50, 100, 250]">Per page</clr-dg-page-size>
+      {{ packagePages.totalItems ? packagePages.firstItem + 1 : 0 }}–{{ packagePages.lastItem + 1 }}
+      of {{ packagePages.totalItems }} packages
+    </clr-dg-pagination>
+  </clr-dg-footer>
+</clr-datagrid>

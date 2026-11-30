@@ -1,0 +1,11 @@
+<clr-tooltip>
+  <span clrTooltipTrigger class="nav-link nav-icon" [attr.aria-label]="text()" tabindex="0">
+    <span class="dot" [class]="state()"></span>
+  </span>
+  <clr-tooltip-content clrPosition="bottom-left" clrSize="sm" *clrIfOpen>
+    {{ text() }}
+    @if (checked()) {
+      <div class="checked">Checked at {{ checked() }}</div>
+    }
+  </clr-tooltip-content>
+</clr-tooltip>

@@ -1,0 +1,35 @@
+<div class="page-header">
+  <h2>Sources</h2>
+</div>
+
+@if (error()) {
+  <div class="alert alert-danger alert-sm" role="alert">
+    <div class="alert-items">
+      <div class="alert-item static">
+        <div class="alert-icon-wrapper">
+          <cds-icon class="alert-icon" shape="error-standard"></cds-icon>
+        </div>
+        <span class="alert-text">{{ error() }}</span>
+      </div>
+    </div>
+  </div>
+}
+
+@if (firstLoad()) {
+  <span class="spinner spinner-inline"></span> Loading sources…
+} @else if (sources.hasValue()) {
+  <div class="cards">
+    @for (source of list(); track source.id) {
+      <div
+        class="card"
+        app-source-card
+        [class.disabled]="!source.enabled"
+        [source]="source"
+        [saving]="saving() === source.id"
+        [syncing]="syncing() === source.id"
+        (update)="save(source, $event)"
+        (sync)="sync(source)"
+      ></div>
+    }
+  </div>
+}

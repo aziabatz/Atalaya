@@ -1,0 +1,27 @@
+:host .card-block { flex: 1; }
+:host(.disabled) .card-block { opacity: 0.6; }
+:host .card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+:host .clr-toggle-wrapper { margin: 0; }
+:host .clr-toggle-wrapper label {
+  padding-left: 0.4rem;
+  font-size: var(--clr-base-typography-font-size-inline);
+}
+:host .card-text { margin-top: 0; }
+.field-label {
+  margin-top: 0.8rem;
+  margin-bottom: 0.2rem;
+  font-weight: 600;
+  font-size: var(--clr-base-typography-font-size-inline);
+}
+.ecosystems { display: flex; flex-wrap: wrap; gap: 0.2rem 1.2rem; }
+:host .ecosystems .clr-checkbox-wrapper { margin: 0; }
+.status {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 1rem;
+}

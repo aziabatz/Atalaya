@@ -1,0 +1,82 @@
+<div class="card-header">
+  <span>{{ source().name }}</span>
+  <div class="clr-toggle-wrapper">
+    <input
+      type="checkbox"
+      class="clr-toggle"
+      [id]="'toggle-' + source().id"
+      [checked]="source().enabled"
+      [disabled]="saving()"
+      (change)="toggleEnabled()"
+    />
+    <label [for]="'toggle-' + source().id">{{ subscriptionText() }}</label>
+  </div>
+</div>
+<div class="card-block">
+  <p class="card-text">
+    {{ source().description }}
+    <a [href]="source().url" target="_blank" rel="noopener">Website</a>
+  </p>
+
+  @if (source().available_ecosystems.length) {
+    <div class="field-label">Ecosystems</div>
+    <div class="ecosystems">
+      @for (ecosystem of source().available_ecosystems; track ecosystem) {
+        <div class="clr-checkbox-wrapper">
+          <input
+            type="checkbox"
+            class="clr-checkbox"
+            [id]="ecosystemId(ecosystem)"
+            [checked]="source().ecosystems.includes(ecosystem)"
+            [disabled]="settingsLocked()"
+            (change)="toggleEcosystem(ecosystem)"
+          />
+          <label class="clr-control-label" [for]="ecosystemId(ecosystem)">{{ ecosystem }}</label>
+        </div>
+      }
+    </div>
+  }
+
+  <div class="field-label">Sync every</div>
+  <div class="clr-select-wrapper">
+    <select
+      class="clr-select"
+      [attr.aria-label]="source().name + ' sync interval'"
+      [disabled]="settingsLocked()"
+      (change)="setInterval($event)"
+    >
+      @for (hours of intervals; track hours) {
+        <option [value]="hours" [selected]="hours === source().interval_hours">{{ intervalText(hours) }}</option>
+      }
+    </select>
+  </div>
+
+  <div class="status">
+    @switch (source().last_status) {
+      @case ('ok') {
+        <cds-icon shape="check-circle" status="success" solid></cds-icon>
+        {{ source().last_sync | date: 'dd/MM/yyyy HH:mm' }} · {{ source().records | number }} records
+        @if (source().feed_version) {
+          · {{ feedVersionLabel() }} {{ source().feed_version }}
+        }
+      }
+      @case ('error') {
+        <cds-icon shape="error-standard" status="danger" solid></cds-icon>
+        <span [title]="source().last_error ?? ''">Last sync failed</span>
+      }
+      @default {
+        <cds-icon shape="clock"></cds-icon>
+        <span class="muted">Never synced</span>
+      }
+    }
+  </div>
+</div>
+<div class="card-footer">
+  <button type="button" class="btn btn-sm btn-link" [disabled]="!canSync()" (click)="sync.emit()">
+    @if (syncing()) {
+      <span class="spinner spinner-inline"></span> Syncing…
+    } @else {
+      Sync now
+    }
+  </button>
+</div>

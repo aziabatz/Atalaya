@@ -1,0 +1,5 @@
+:host { display: block; }
+.hint { font-size: 0.7rem; color: var(--cds-alias-typography-color-200, #666); margin-top: 0.2rem; }
+.command { width: 100%; font-size: 0.65rem; }
+.row { display: flex; align-items: center; gap: 0.8rem; margin-top: 0.4rem; }
+.row .btn { margin: 0; }

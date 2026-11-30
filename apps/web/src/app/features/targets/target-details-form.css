@@ -1,0 +1,15 @@
+:host { display: block; }
+.fields {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  align-items: baseline;
+  gap: 0.8rem 1rem;
+}
+.fields label { font-weight: 600; }
+.fields .clr-input { width: 100%; max-width: 24rem; }
+.fields .port { max-width: 6rem; }
+.fields .field-label { font-weight: 600; }
+.groups { display: flex; flex-wrap: wrap; gap: 0.2rem 1.2rem; }
+.groups .clr-checkbox-wrapper { margin: 0; }
+.groups label { font-weight: 400; }
+.hint { font-size: 0.7rem; color: var(--cds-alias-typography-color-200, #666); margin-top: 0.2rem; }

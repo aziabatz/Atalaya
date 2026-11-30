@@ -1,0 +1,20 @@
+<div class="card-header">Riskiest targets</div>
+<div class="card-block">
+  @if (targets().length) {
+    <table class="table table-compact table-noborder">
+      <tbody>
+        @for (target of targets(); track target.id) {
+          <tr>
+            <td class="left">
+              <a [routerLink]="['/targets', target.id]">{{ target.name }}</a>
+              <div class="muted small">{{ target.os?.pretty_name ?? 'Unknown system' }}</div>
+            </td>
+            <td class="right"><app-severity-summary [counts]="target.findings" /></td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  } @else {
+    <p class="muted">No targets yet. <a routerLink="/targets">Add one</a>.</p>
+  }
+</div>

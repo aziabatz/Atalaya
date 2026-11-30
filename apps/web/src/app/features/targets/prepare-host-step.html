@@ -1,0 +1,32 @@
+@if (setup(); as setupCommand) {
+  <p>
+    @if (setupCommand.needs_sudo) {
+      Run this on <strong>{{ address() }}</strong> as a user with sudo. It creates the
+      unprivileged <span class="mono">atalaya</span> user and authorizes Atalaya's key.
+    } @else {
+      Run this on <strong>{{ address() }}</strong> as
+      <span class="mono">{{ setupCommand.user }}</span>. It authorizes Atalaya's key for that
+      account, without sudo.
+    }
+    It is safe to run twice, and it ends by printing the host's fingerprints.
+  </p>
+  <textarea class="clr-textarea mono command" rows="6" readonly aria-label="Setup command">{{
+    setupCommand.command
+  }}</textarea>
+  <div class="row">
+    <button
+      type="button"
+      class="btn btn-outline btn-icon"
+      [title]="copyText()"
+      [attr.aria-label]="copyText()"
+      (click)="copy(setupCommand.command)"
+    >
+      <cds-icon [shape]="copyIcon()"></cds-icon>
+    </button>
+    <span class="hint">
+      Many hosts at once? Use <span class="mono">scripts/enroll-hosts.sh</span> (see README).
+    </span>
+  </div>
+} @else {
+  <span class="spinner spinner-inline"></span> Loading…
+}

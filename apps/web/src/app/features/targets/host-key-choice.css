@@ -1,0 +1,14 @@
+:host { display: block; }
+.keys { display: flex; flex-direction: column; gap: 0.3rem; margin: 0.6rem 0 1rem; }
+.key {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--cds-alias-object-border-color, #ccc);
+  border-radius: 0.2rem;
+  cursor: pointer;
+}
+.key.selected { border-color: var(--cds-alias-status-info, #0072a3); }
+.key .type { width: 9rem; }
+.confirm { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; }

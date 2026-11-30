@@ -1,0 +1,15 @@
+@if (logo(); as osLogo) {
+  <svg
+    viewBox="0 0 24 24"
+    role="img"
+    [attr.aria-label]="osLogo.title"
+    [class.brand]="brand()"
+    [class.dark]="isTooDarkForDarkTheme(osLogo.hex)"
+    [style.--brand]="'#' + osLogo.hex"
+  >
+    <title>{{ osLogo.title }}</title>
+    <path [attr.d]="osLogo.path" />
+  </svg>
+} @else {
+  <cds-icon shape="host" [attr.aria-label]="fallbackLabel()"></cds-icon>
+}

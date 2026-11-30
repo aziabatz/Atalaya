@@ -1,0 +1,12 @@
+.alert { margin-bottom: 0.8rem; }
+.fields {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  align-items: baseline;
+  gap: 0.8rem 1rem;
+}
+.fields label { font-weight: 600; }
+.fields .clr-input { width: 100%; max-width: 24rem; }
+.fields .port { max-width: 6rem; }
+.hint { font-size: 0.7rem; color: var(--cds-alias-typography-color-200); margin-top: 0.2rem; }
+.btn.inline { margin: 0; padding: 0; min-width: 0; height: auto; line-height: inherit; vertical-align: baseline; }

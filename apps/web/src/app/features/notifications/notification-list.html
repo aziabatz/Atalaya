@@ -1,0 +1,78 @@
+<div class="page-header">
+  <h2>Notifications</h2>
+  <div class="page-actions">
+    <a
+      class="btn btn-outline btn-icon"
+      routerLink="/settings"
+      fragment="notifications"
+      title="Channels and rules"
+      aria-label="Channels and rules"
+    >
+      <cds-icon shape="cog"></cds-icon>
+    </a>
+  </div>
+</div>
+
+@if (notifications.error()) {
+  <div class="alert alert-danger alert-sm" role="alert">
+    <div class="alert-items">
+      <div class="alert-item static">
+        <div class="alert-icon-wrapper">
+          <cds-icon class="alert-icon" shape="error-standard"></cds-icon>
+        </div>
+        <span class="alert-text">Could not load the notification history.</span>
+      </div>
+    </div>
+  </div>
+}
+
+@if (unconfigured()) {
+  <div class="empty">
+    <cds-icon shape="bell" size="xl"></cds-icon>
+    <h3>No channel is configured</h3>
+    <p class="muted">
+      Set up email or a webhook in
+      <a routerLink="/settings" fragment="notifications">Settings</a> to receive alerts. The
+      history of sent notifications will appear here.
+    </p>
+  </div>
+} @else {
+  <clr-datagrid [clrDgLoading]="notifications.isLoading()">
+    <clr-dg-column [clrDgField]="'time'" [clrDgSortOrder]="descending">Time</clr-dg-column>
+    <clr-dg-column [clrDgField]="'channel'">Channel</clr-dg-column>
+    <clr-dg-column [clrDgField]="'subject'">Summary</clr-dg-column>
+    <clr-dg-column [clrDgField]="'destination'">Sent to</clr-dg-column>
+    <clr-dg-column [clrDgField]="'status'">Status</clr-dg-column>
+
+    <clr-dg-placeholder>No notification has been sent yet.</clr-dg-placeholder>
+
+    <clr-dg-row *clrDgItems="let notification of list()" [clrDgItem]="notification">
+      <clr-dg-cell class="nowrap">{{ notification.time | date: 'dd/MM/yyyy HH:mm:ss' }}</clr-dg-cell>
+      <clr-dg-cell class="nowrap">
+        <cds-icon [shape]="channelIcon(notification.channel)"></cds-icon>
+        {{ channelName(notification.channel) }}
+      </clr-dg-cell>
+      <clr-dg-cell>
+        {{ notification.subject }}
+        @if (notification.test) {
+          <span class="muted">(test)</span>
+        }
+      </clr-dg-cell>
+      <clr-dg-cell><span class="mono destination" [title]="notification.destination">{{ notification.destination }}</span></clr-dg-cell>
+      <clr-dg-cell>
+        @if (notification.status === 'ok') {
+          Sent
+        } @else {
+          <span class="mono error" [title]="notification.error ?? ''">{{ notification.error }}</span>
+        }
+      </clr-dg-cell>
+    </clr-dg-row>
+
+    <clr-dg-footer>
+      <clr-dg-pagination #pagination [clrDgPageSize]="25">
+        {{ pagination.totalItems ? pagination.firstItem + 1 : 0 }}–{{ pagination.lastItem + 1 }}
+        of {{ pagination.totalItems }} notifications
+      </clr-dg-pagination>
+    </clr-dg-footer>
+  </clr-datagrid>
+}

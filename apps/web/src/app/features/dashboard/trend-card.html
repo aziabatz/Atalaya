@@ -1,0 +1,25 @@
+<div class="card-header trend-header">
+  Trend
+  <div class="btn-group btn-sm" role="group" aria-label="Trend range">
+    @for (range of ranges; track range) {
+      <button
+        type="button"
+        class="btn"
+        [class.btn-primary]="days() === range"
+        [class.btn-outline]="days() !== range"
+        (click)="days.set(range)"
+      >
+        {{ range }} days
+      </button>
+    }
+  </div>
+</div>
+<div class="card-block">
+  @if (enoughPoints()) {
+    <app-trend-chart [points]="points()" />
+  } @else if (trend.isLoading()) {
+    <span class="spinner spinner-inline"></span>
+  } @else {
+    <p class="muted">Trends appear after the worker has run for two days.</p>
+  }
+</div>

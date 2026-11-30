@@ -1,0 +1,65 @@
+<div class="page-header">
+  <h2>Scans</h2>
+  <div class="page-actions">
+    <a
+      class="btn btn-outline btn-icon"
+      routerLink="/targets"
+      title="Scan from Targets"
+      aria-label="Scan from Targets"
+    >
+      <cds-icon shape="play"></cds-icon>
+    </a>
+  </div>
+</div>
+
+@if (scans.error()) {
+  <div class="alert alert-danger alert-sm" role="alert">
+    <div class="alert-items">
+      <div class="alert-item static">
+        <div class="alert-icon-wrapper">
+          <cds-icon class="alert-icon" shape="error-standard"></cds-icon>
+        </div>
+        <span class="alert-text">Could not load the scan history.</span>
+      </div>
+    </div>
+  </div>
+}
+
+<clr-datagrid [clrDgLoading]="scans.isLoading()">
+  <clr-dg-column [clrDgField]="'started'" [clrDgSortOrder]="descending">Started</clr-dg-column>
+  <clr-dg-column [clrDgField]="'target_name'">Target</clr-dg-column>
+  <clr-dg-column [clrDgField]="'status'">Status</clr-dg-column>
+  <clr-dg-column>Duration</clr-dg-column>
+  <clr-dg-column [clrDgField]="'packages'">Packages</clr-dg-column>
+  <clr-dg-column>Details</clr-dg-column>
+
+  <clr-dg-placeholder>No target has been scanned yet.</clr-dg-placeholder>
+
+  <clr-dg-row *clrDgItems="let scan of list()" [clrDgItem]="scan">
+    <clr-dg-cell class="nowrap">{{ scan.started | date: 'dd/MM/yyyy HH:mm:ss' }}</clr-dg-cell>
+    <clr-dg-cell>{{ scan.target_name }}</clr-dg-cell>
+    <clr-dg-cell>
+      @if (scan.status === 'ok') {
+        Completed
+      } @else {
+        <span class="error">Error</span>
+      }
+    </clr-dg-cell>
+    <clr-dg-cell>{{ duration(scan) }}</clr-dg-cell>
+    <clr-dg-cell>{{ scan.packages === null ? '—' : (scan.packages | number) }}</clr-dg-cell>
+    <clr-dg-cell>
+      @if (scan.error) {
+        <span class="mono small error ellipsis" [title]="scan.error">{{ scan.error }}</span>
+      } @else {
+        <span class="muted">—</span>
+      }
+    </clr-dg-cell>
+  </clr-dg-row>
+
+  <clr-dg-footer>
+    <clr-dg-pagination #pagination [clrDgPageSize]="25">
+      {{ pagination.totalItems ? pagination.firstItem + 1 : 0 }}–{{ pagination.lastItem + 1 }} of
+      {{ pagination.totalItems }} scans
+    </clr-dg-pagination>
+  </clr-dg-footer>
+</clr-datagrid>

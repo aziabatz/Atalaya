@@ -1,0 +1,4 @@
+:host { display: block; }
+.toolbar { display: flex; margin: 0.8rem 0 0.6rem; }
+.small { font-size: 0.7rem; }
+.nowrap { white-space: nowrap; }

@@ -1,0 +1,45 @@
+<h4 class="card-title">Webhook</h4>
+<div class="clr-toggle-wrapper">
+  <input
+    type="checkbox"
+    id="n-webhook"
+    class="clr-toggle"
+    [checked]="webhook().enabled"
+    (change)="set('enabled', checked($event))"
+  />
+  <label for="n-webhook">Send a webhook</label>
+</div>
+<dl class="fields">
+  <dt><label for="n-url">URL</label></dt>
+  <dd>
+    <input
+      id="n-url"
+      class="clr-input mono wide"
+      placeholder="https://hooks.example.org/atalaya"
+      [value]="webhook().url"
+      (input)="set('url', text($event))"
+    />
+  </dd>
+  <dt><label for="n-secret">Secret</label></dt>
+  <dd>
+    <app-secret-field fieldId="n-secret" [stored]="webhook().has_secret" [(edit)]="secretEdit" />
+    <p class="muted small">
+      Optional. Signs the body: <span class="mono">X-Atalaya-Signature: sha256=&lt;HMAC&gt;</span>.
+    </p>
+  </dd>
+  <dt><label for="n-timeout">Timeout</label></dt>
+  <dd class="row">
+    <input
+      id="n-timeout"
+      class="clr-input port"
+      type="number"
+      min="1"
+      max="60"
+      [value]="webhook().timeout_seconds"
+      (input)="setTimeoutSeconds($event)"
+    />
+    <span>seconds</span>
+  </dd>
+</dl>
+<p class="muted small">A JSON POST with a summary and the events.</p>
+<ng-content />

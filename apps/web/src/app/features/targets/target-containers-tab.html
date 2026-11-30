@@ -1,0 +1,80 @@
+@let host = target();
+<div class="toolbar">
+  <button type="button" class="btn btn-sm btn-link" (click)="editCompose.emit()">
+    Compose files
+  </button>
+</div>
+
+@if (host.compose_issues.length) {
+  <div class="alert alert-warning alert-sm" role="alert">
+    <div class="alert-items">
+      @for (issue of host.compose_issues; track issue.path) {
+        <div class="alert-item static">
+          <div class="alert-icon-wrapper">
+            <cds-icon class="alert-icon" shape="warning-standard"></cds-icon>
+          </div>
+          <span class="alert-text">
+            <span class="mono">{{ issue.path }}</span>: {{ issue.error }}
+          </span>
+        </div>
+      }
+    </div>
+  </div>
+}
+
+<clr-datagrid [clrDgLoading]="loading()">
+  <clr-dg-column [clrDgField]="'project'">Project</clr-dg-column>
+  <clr-dg-column [clrDgField]="'service'">Service</clr-dg-column>
+  <clr-dg-column [clrDgField]="'image'">Image</clr-dg-column>
+  <clr-dg-column [clrDgField]="'tag'">Tag</clr-dg-column>
+  <clr-dg-column>Flags</clr-dg-column>
+
+  <clr-dg-placeholder>
+    @if (!host.compose_paths.length) {
+      No compose files configured for this target.
+    } @else if (host.containers === null) {
+      Scan the target to read its compose files.
+    } @else {
+      No services found in the compose files.
+    }
+  </clr-dg-placeholder>
+
+  <clr-dg-row *clrDgItems="let container of containers()" [clrDgItem]="container">
+    <clr-dg-cell>{{ container.project }}</clr-dg-cell>
+    <clr-dg-cell class="mono">{{ container.service }}</clr-dg-cell>
+    <clr-dg-cell class="mono small">
+      @if (container.image) {
+        {{ imageName(container) }}
+      }
+      @if (container.built_locally) {
+        <span class="muted">Built locally</span>
+      }
+    </clr-dg-cell>
+    <clr-dg-cell class="mono small">
+      {{ container.tag ?? '—' }}
+      @if (container.digest) {
+        <div class="muted ellipsis" [title]="container.digest">{{ container.digest }}</div>
+      }
+    </clr-dg-cell>
+    <clr-dg-cell>
+      @for (flag of container.flags; track flag) {
+        <div [title]="flagHelp[flag]">{{ flagText[flag] }}</div>
+      } @empty {
+        <span class="muted">—</span>
+      }
+    </clr-dg-cell>
+
+    <clr-dg-row-detail *clrIfExpanded>
+      <dl class="detail">
+        <dt>Compose file</dt>
+        <dd class="mono">{{ container.compose_file }}</dd>
+        <dt>Image as written</dt>
+        <dd class="mono">{{ container.image ?? '—' }}</dd>
+        <dt>Read</dt>
+        <dd>{{ container.scanned_at | date: 'dd/MM/yyyy HH:mm' }}</dd>
+      </dl>
+    </clr-dg-row-detail>
+  </clr-dg-row>
+
+  <clr-dg-footer>{{ containers().length }} containers</clr-dg-footer>
+</clr-datagrid>

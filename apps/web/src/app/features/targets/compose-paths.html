@@ -1,0 +1,51 @@
+<clr-modal [clrModalOpen]="!!target()" (clrModalOpenChange)="close()">
+  <h3 class="modal-title">Compose files</h3>
+  <div class="modal-body">
+    @if (error()) {
+      <div class="alert alert-danger alert-sm" role="alert">
+        <div class="alert-items">
+          <div class="alert-item static">
+            <div class="alert-icon-wrapper">
+              <cds-icon class="alert-icon" shape="error-standard"></cds-icon>
+            </div>
+            <span class="alert-text">{{ error() }}</span>
+          </div>
+        </div>
+      </div>
+    }
+    <p>
+      One path per line: a compose file, a directory holding one, or a pattern with
+      <span class="mono">*</span>, such as <span class="mono">/opt/stacks/*/compose.yaml</span>.
+      They are read at the next scan, without access to Docker, so the SSH user
+      (<span class="mono">{{ target()?.user }}</span>) must be able to read them.
+    </p>
+    <textarea
+      class="clr-textarea mono"
+      rows="6"
+      aria-label="Compose paths"
+      spellcheck="false"
+      [value]="text()"
+      (input)="text.set(inputValue($event))"
+    ></textarea>
+    @for (path of invalid(); track path) {
+      <div class="clr-subtext error">
+        Invalid path <span class="mono">{{ path }}</span>: it must be absolute, without spaces
+        or shell characters.
+      </div>
+    }
+    @if (tooMany()) {
+      <div class="clr-subtext error">At most {{ maxPaths }} paths.</div>
+    }
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-outline" (click)="close()">Cancel</button>
+    <button
+      type="button"
+      class="btn btn-primary"
+      [disabled]="!canSave()"
+      (click)="save()"
+    >
+      Save
+    </button>
+  </div>
+</clr-modal>

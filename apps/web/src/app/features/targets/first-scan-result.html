@@ -1,0 +1,33 @@
+@if (busy()) {
+  <span class="spinner spinner-inline"></span> Adding {{ name() }} and running the first
+  scan…
+} @else if (scan(); as firstScan) {
+  @if (firstScan.status === 'ok') {
+    <div class="result ok">
+      <cds-icon shape="check-circle" status="success" solid size="md"></cds-icon>
+      <div>
+        <strong>{{ name() }}</strong> added: {{ firstScan.packages | number }} packages collected.
+        <div>
+          <a [routerLink]="['/findings']" [queryParams]="{ target: firstScan.target_id }" (click)="leave.emit()">
+            View its findings
+          </a>
+        </div>
+      </div>
+    </div>
+  } @else {
+    <div class="result">
+      <cds-icon shape="error-standard" status="danger" solid size="md"></cds-icon>
+      <div>
+        <strong>{{ name() }}</strong> was added, but the first scan failed:
+        <pre class="mono">{{ firstScan.error }}</pre>
+        @if (keyNotAuthorized()) {
+          <p>
+            Atalaya's key is not authorized for <span class="mono">{{ user() }}</span>.
+            Run the command from step 2 on the host, then use <em>Scan now</em> in the
+            table.
+          </p>
+        }
+      </div>
+    </div>
+  }
+}

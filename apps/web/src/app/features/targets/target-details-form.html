@@ -1,0 +1,58 @@
+<div class="fields">
+  <label for="t-name">Name</label>
+  <input
+    id="t-name"
+    class="clr-input"
+    placeholder="web01"
+    [value]="name()"
+    (input)="name.set(text($event))"
+  />
+  <label for="t-address">Address</label>
+  <input
+    id="t-address"
+    class="clr-input mono"
+    placeholder="10.0.0.5 or web01.example.org"
+    [value]="address()"
+    (input)="address.set(text($event))"
+  />
+  <label for="t-port">SSH port</label>
+  <input
+    id="t-port"
+    class="clr-input port"
+    type="number"
+    min="1"
+    max="65535"
+    [value]="port()"
+    (input)="setPort($event)"
+  />
+  <label for="t-user">User</label>
+  <div>
+    <input
+      id="t-user"
+      class="clr-input mono"
+      [value]="user()"
+      (input)="user.set(text($event))"
+    />
+    <div class="hint">
+      <span class="mono">atalaya</span> is created by the setup command (needs sudo).
+      An existing unprivileged account also works, e.g. for testing.
+    </div>
+  </div>
+  @if (groups().length) {
+    <span class="field-label">Groups</span>
+    <div class="groups">
+      @for (group of groups(); track group.id) {
+        <div class="clr-checkbox-wrapper">
+          <input
+            type="checkbox"
+            class="clr-checkbox"
+            [id]="'t-group-' + group.id"
+            [checked]="groupIds().includes(group.id)"
+            (change)="toggleGroup(group.id)"
+          />
+          <label class="clr-control-label" [for]="'t-group-' + group.id">{{ group.name }}</label>
+        </div>
+      }
+    </div>
+  }
+</div>

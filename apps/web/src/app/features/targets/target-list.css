@@ -1,0 +1,9 @@
+.alert { margin-bottom: 0.6rem; }
+.os { display: inline-flex; align-items: center; gap: 0.4rem; }
+clr-dg-action-bar { display: flex; align-items: center; justify-content: space-between; }
+.bulk { display: flex; align-items: center; gap: 0.4rem; }
+.bulk .btn { margin: 0; }
+.detail { display: grid; grid-template-columns: max-content 1fr; gap: 0.2rem 1rem; margin: 0; }
+.detail dt { font-weight: 600; }
+.detail dd { margin: 0; }
+.error { color: var(--cds-alias-status-danger, #e02200); }

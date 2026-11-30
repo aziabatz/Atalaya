@@ -1,0 +1,51 @@
+<div class="toolbar">
+  <a class="btn btn-sm btn-link" routerLink="/findings" [queryParams]="{ target: target().id }">
+    Manage in Findings
+  </a>
+</div>
+
+<clr-datagrid [clrDgLoading]="loading()">
+  <clr-dg-column [clrDgField]="'advisory_id'">Advisory</clr-dg-column>
+  <clr-dg-column [clrDgSortBy]="severityComparator" [clrDgSortOrder]="descending">
+    Severity
+  </clr-dg-column>
+  <clr-dg-column [clrDgField]="'source_package'">Source package</clr-dg-column>
+  <clr-dg-column>Version</clr-dg-column>
+  <clr-dg-column>Status</clr-dg-column>
+
+  <clr-dg-placeholder>
+    @if (hasBeenMatched(target())) {
+      No active findings.
+    } @else {
+      {{ notMatchedYetText }}
+    }
+  </clr-dg-placeholder>
+
+  <clr-dg-row *clrDgItems="let finding of findings()" [clrDgItem]="finding">
+    <clr-dg-cell class="nowrap">
+      <a class="mono" [href]="osvUrl(finding.advisory_id)" target="_blank" rel="noopener">
+        {{ finding.advisory_id }}
+      </a>
+    </clr-dg-cell>
+    <clr-dg-cell><app-severity-label [severity]="finding.severity" /></clr-dg-cell>
+    <clr-dg-cell class="mono">{{ finding.source_package }}</clr-dg-cell>
+    <clr-dg-cell class="mono small">
+      {{ finding.installed }}
+      @if (finding.fixed_version) {
+        <div class="muted">→ {{ finding.fixed_version }}</div>
+      } @else {
+        <div class="muted">no fix</div>
+      }
+    </clr-dg-cell>
+    <clr-dg-cell>{{ statusText[finding.status] }}</clr-dg-cell>
+
+    <clr-dg-row-detail *clrIfExpanded>{{ finding.summary }}</clr-dg-row-detail>
+  </clr-dg-row>
+
+  <clr-dg-footer>
+    <clr-dg-pagination #findingPages [clrDgPageSize]="25">
+      {{ findingPages.totalItems ? findingPages.firstItem + 1 : 0 }}–{{ findingPages.lastItem + 1 }}
+      of {{ findingPages.totalItems }} findings
+    </clr-dg-pagination>
+  </clr-dg-footer>
+</clr-datagrid>

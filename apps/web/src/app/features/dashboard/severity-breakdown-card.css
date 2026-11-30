@@ -1,0 +1,25 @@
+.bar {
+  display: flex;
+  height: 1.2rem;
+  border-radius: 0.2rem;
+  overflow: hidden;
+  gap: 2px;
+}
+.critical.seg, .critical.swatch { background: var(--sev-critical); }
+.high.seg, .high.swatch { background: var(--sev-high); }
+.medium.seg, .medium.swatch { background: var(--sev-medium); }
+.low.seg, .low.swatch { background: var(--sev-low); }
+.legend {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.2rem;
+  margin-top: 0.8rem;
+}
+.swatch {
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 2px;
+  margin-right: 0.2rem;
+}

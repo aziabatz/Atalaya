@@ -1,0 +1,102 @@
+<clr-modal [clrModalOpen]="!!target()" (clrModalOpenChange)="close()">
+  <h3 class="modal-title">Edit connection</h3>
+  <div class="modal-body">
+    @if (error()) {
+      <div class="alert alert-danger alert-sm" role="alert">
+        <div class="alert-items">
+          <div class="alert-item static">
+            <div class="alert-icon-wrapper">
+              <cds-icon class="alert-icon" shape="error-standard"></cds-icon>
+            </div>
+            <span class="alert-text">{{ error() }}</span>
+          </div>
+        </div>
+      </div>
+    }
+
+    @if (step() === 'details') {
+      <div class="fields">
+        <label for="e-name">Name</label>
+        <input id="e-name" class="clr-input" [value]="name()" (input)="name.set(text($event))" />
+        <label for="e-address">Address</label>
+        <input
+          id="e-address"
+          class="clr-input mono"
+          [value]="address()"
+          (input)="address.set(text($event))"
+        />
+        <label for="e-port">SSH port</label>
+        <input
+          id="e-port"
+          class="clr-input port"
+          type="number"
+          min="1"
+          max="65535"
+          [value]="port()"
+          (input)="setPort($event)"
+        />
+        <label for="e-user">User</label>
+        <div>
+          <input id="e-user" class="clr-input mono" [value]="user()" (input)="user.set(text($event))" />
+          @if (userChanged()) {
+            <div class="hint">
+              Atalaya's key must be authorized for <span class="mono">{{ user() }}</span> on the
+              host (see the setup command in <em>Add host</em>).
+            </div>
+          }
+        </div>
+      </div>
+      <p class="hint">
+        @if (addressOrPortChanged()) {
+          The address or port changed: the host key will be read and you will confirm it.
+        } @else {
+          Host key changed on the same host?
+          <button type="button" class="btn btn-link btn-sm inline" (click)="toVerify()">
+            Verify it again
+          </button>
+        }
+      </p>
+    } @else {
+      @if (keys().length) {
+        <p>
+          These are the keys <strong>{{ address() }}</strong> presents right now. Compare the
+          fingerprint with the one on the host
+          (<span class="mono">for f in /etc/ssh/ssh_host_*_key.pub; do ssh-keygen -lf "$f"; done</span>).
+        </p>
+        <app-host-key-choice
+          radioName="edit-fingerprint"
+          [keys]="keys()"
+          [currentFingerprint]="currentFingerprint()"
+          [(fingerprint)]="fingerprint"
+          [(confirmed)]="confirmed"
+        />
+      } @else if (!error()) {
+        <span class="spinner spinner-inline"></span> Reading the host's SSH keys…
+      }
+    }
+  </div>
+
+  <div class="modal-footer">
+    @if (step() === 'details') {
+      <button type="button" class="btn btn-outline" (click)="close()">Cancel</button>
+      <button
+        type="button"
+        class="btn btn-primary"
+        [disabled]="!valid() || busy()"
+        (click)="next()"
+      >
+        {{ addressOrPortChanged() ? 'Next' : 'Save' }}
+      </button>
+    } @else {
+      <button type="button" class="btn btn-outline" [disabled]="busy()" (click)="back()">Back</button>
+      <button
+        type="button"
+        class="btn btn-primary"
+        [disabled]="!confirmed() || !fingerprint() || busy()"
+        (click)="save(fingerprint())"
+      >
+        Save
+      </button>
+    }
+  </div>
+</clr-modal>

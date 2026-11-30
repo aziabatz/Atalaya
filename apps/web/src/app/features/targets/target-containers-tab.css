@@ -1,0 +1,14 @@
+:host { display: block; }
+.toolbar { display: flex; margin: 0.8rem 0 0.6rem; }
+.alert { margin-bottom: 0.6rem; }
+.small { font-size: 0.7rem; }
+.ellipsis {
+  display: block;
+  max-width: 24rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.detail { display: grid; grid-template-columns: max-content 1fr; gap: 0.2rem 1rem; margin: 0; }
+.detail dt { font-weight: 600; }
+.detail dd { margin: 0; word-break: break-all; }

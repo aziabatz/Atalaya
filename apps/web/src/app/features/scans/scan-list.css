@@ -1,0 +1,11 @@
+.alert { margin-bottom: 0.6rem; }
+.nowrap { white-space: nowrap; }
+.small { font-size: 0.7rem; }
+.error { color: var(--cds-alias-status-danger, #e02200); }
+.ellipsis {
+  display: block;
+  max-width: 22rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

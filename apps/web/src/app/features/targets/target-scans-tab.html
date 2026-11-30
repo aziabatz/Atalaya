@@ -1,0 +1,36 @@
+<clr-datagrid [clrDgLoading]="loading()">
+  <clr-dg-column [clrDgField]="'started'" [clrDgSortOrder]="descending">Started</clr-dg-column>
+  <clr-dg-column [clrDgField]="'status'">Status</clr-dg-column>
+  <clr-dg-column>Duration</clr-dg-column>
+  <clr-dg-column [clrDgField]="'packages'">Packages</clr-dg-column>
+  <clr-dg-column>Details</clr-dg-column>
+
+  <clr-dg-placeholder>This target has not been scanned yet.</clr-dg-placeholder>
+
+  <clr-dg-row *clrDgItems="let scan of scans()" [clrDgItem]="scan">
+    <clr-dg-cell class="nowrap">{{ scan.started | date: 'dd/MM/yyyy HH:mm:ss' }}</clr-dg-cell>
+    <clr-dg-cell>
+      @if (scan.status === 'ok') {
+        Completed
+      } @else {
+        <span class="error">Error</span>
+      }
+    </clr-dg-cell>
+    <clr-dg-cell>{{ duration(scan) }}</clr-dg-cell>
+    <clr-dg-cell>{{ scan.packages === null ? '—' : (scan.packages | number) }}</clr-dg-cell>
+    <clr-dg-cell>
+      @if (scan.error) {
+        <span class="mono small error ellipsis" [title]="scan.error">{{ scan.error }}</span>
+      } @else {
+        <span class="muted">—</span>
+      }
+    </clr-dg-cell>
+  </clr-dg-row>
+
+  <clr-dg-footer>
+    <clr-dg-pagination #scanPages [clrDgPageSize]="25">
+      {{ scanPages.totalItems ? scanPages.firstItem + 1 : 0 }}–{{ scanPages.lastItem + 1 }}
+      of {{ scanPages.totalItems }} scans
+    </clr-dg-pagination>
+  </clr-dg-footer>
+</clr-datagrid>

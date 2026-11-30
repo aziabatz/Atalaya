@@ -1,0 +1,185 @@
+<div class="page-header">
+  <h2>Targets</h2>
+  <div class="page-actions">
+    <clr-dropdown>
+      <button
+        type="button"
+        class="btn btn-outline btn-icon"
+        title="Export"
+        aria-label="Export"
+        clrDropdownTrigger
+      >
+        <cds-icon shape="download"></cds-icon>
+      </button>
+      <clr-dropdown-menu clrPosition="bottom-right" *clrIfOpen>
+        <a clrDropdownItem [href]="exportUrl('targets')" download>Export targets</a>
+        <a clrDropdownItem [href]="exportUrl('packages')" download>Export inventory</a>
+      </clr-dropdown-menu>
+    </clr-dropdown>
+    <button
+      type="button"
+      class="btn btn-outline btn-icon"
+      title="Scan all"
+      aria-label="Scan all"
+      [disabled]="!list().length || scanning().size"
+      (click)="scan(list())"
+    >
+      <cds-icon shape="refresh"></cds-icon>
+    </button>
+    <button
+      type="button"
+      class="btn btn-primary btn-icon"
+      title="Add host"
+      aria-label="Add host"
+      (click)="adding.set(true)"
+    >
+      <cds-icon shape="plus"></cds-icon>
+    </button>
+  </div>
+</div>
+
+<app-add-target [(open)]="adding" (added)="targets.reload()" />
+<app-edit-target [(target)]="editing" (saved)="targets.reload()" />
+
+@if (targets.error()) {
+  <div class="alert alert-danger alert-sm" role="alert">
+    <div class="alert-items">
+      <div class="alert-item static">
+        <div class="alert-icon-wrapper">
+          <cds-icon class="alert-icon" shape="error-standard"></cds-icon>
+        </div>
+        <span class="alert-text">Could not load the targets.</span>
+      </div>
+    </div>
+  </div>
+}
+
+<clr-datagrid
+  clrDgSelectionType="multi"
+  [clrDgSelected]="selected()"
+  (clrDgSelectedChange)="selected.set($event)"
+  [clrDgLoading]="targets.isLoading()"
+>
+  <clr-dg-action-bar>
+    <span class="muted">
+      {{ selectionText() }}
+    </span>
+    <div class="bulk">
+      <div class="clr-select-wrapper">
+        <select
+          class="clr-select"
+          aria-label="Filter by group"
+          (change)="filterGroup(inputValue($event))"
+        >
+          <option value="" [selected]="!group()">All groups</option>
+          @for (groupOption of groupList(); track groupOption.id) {
+            <option [value]="groupOption.id" [selected]="groupOption.id === group()">{{ groupOption.name }}</option>
+          }
+        </select>
+      </div>
+      @for (action of membershipActions; track action.change) {
+        <clr-dropdown>
+          <button
+            type="button"
+            class="btn btn-sm btn-outline"
+            clrDropdownTrigger
+            [disabled]="!selected().length || !groupList().length"
+          >
+            {{ action.text }} <cds-icon shape="angle" direction="down"></cds-icon>
+          </button>
+          <clr-dropdown-menu *clrIfOpen>
+            @for (groupOption of groupList(); track groupOption.id) {
+              <button type="button" clrDropdownItem (click)="changeMembership(groupOption, action.change)">
+                {{ groupOption.name }}
+              </button>
+            }
+          </clr-dropdown-menu>
+        </clr-dropdown>
+      }
+      <button
+        type="button"
+        class="btn btn-outline btn-icon"
+        title="Scan selected"
+        aria-label="Scan selected"
+        [disabled]="!selected().length || scanning().size"
+        (click)="scan(selected())"
+      >
+        <cds-icon shape="refresh"></cds-icon>
+      </button>
+    </div>
+  </clr-dg-action-bar>
+
+  <clr-dg-column [clrDgField]="'name'">Name</clr-dg-column>
+  <clr-dg-column [clrDgField]="'address'">Connection</clr-dg-column>
+  <clr-dg-column [clrDgField]="'os.pretty_name'">System</clr-dg-column>
+  <clr-dg-column>Groups</clr-dg-column>
+  <clr-dg-column [clrDgField]="'packages'">Packages</clr-dg-column>
+  <clr-dg-column [clrDgSortBy]="findingsComparator">Findings</clr-dg-column>
+  <clr-dg-column [clrDgField]="'last_scan'">Last scan</clr-dg-column>
+
+  <clr-dg-placeholder>
+    {{ emptyText() }}
+  </clr-dg-placeholder>
+
+  <clr-dg-row *clrDgItems="let target of list()" [clrDgItem]="target">
+    <clr-dg-action-overflow>
+      <button class="action-item" [disabled]="scanning().has(target.id)" (click)="scan([target])">
+        Scan now
+      </button>
+      <button class="action-item" [disabled]="scanning().has(target.id)" (click)="editing.set(target)">
+        Edit connection
+      </button>
+      <button class="action-item" [disabled]="scanning().has(target.id)" (click)="remove(target)">
+        {{ confirmDelete() === target.id ? 'Confirm delete' : 'Delete' }}
+      </button>
+    </clr-dg-action-overflow>
+
+    <clr-dg-cell><a [routerLink]="['/targets', target.id]"><strong>{{ target.name }}</strong></a></clr-dg-cell>
+    <clr-dg-cell class="mono">
+      {{ connectionText(target) }}
+    </clr-dg-cell>
+    <clr-dg-cell>
+      <span class="os"><app-os-icon [os]="target.os" />{{ target.os?.pretty_name ?? 'Unknown' }}</span>
+    </clr-dg-cell>
+    <clr-dg-cell>{{ groupNamesText(target) }}</clr-dg-cell>
+    <clr-dg-cell>{{ target.packages === null ? '—' : (target.packages | number) }}</clr-dg-cell>
+    <clr-dg-cell>
+      @if (hasBeenMatched(target)) {
+        <a routerLink="/findings" [queryParams]="{ target: target.id }">
+          <app-severity-summary [counts]="target.findings" />
+        </a>
+      } @else {
+        <span class="muted">{{ notMatchedYetText }}</span>
+      }
+    </clr-dg-cell>
+    <clr-dg-cell>
+      @if (scanning().has(target.id)) {
+        <span class="spinner spinner-inline"></span> Scanning…
+      } @else if (!target.last_scan) {
+        <span class="muted">Never</span>
+      } @else {
+        @if (target.last_status === 'error') {
+          <span class="error" [title]="target.last_error ?? ''">Error</span>
+        }
+        {{ target.last_scan | date: 'dd/MM/yyyy HH:mm' }}
+      }
+    </clr-dg-cell>
+
+    <clr-dg-row-detail *clrIfExpanded>
+      <dl class="detail">
+        <dt>Host fingerprint</dt>
+        <dd class="mono">{{ target.host_key_fingerprint }}</dd>
+        @if (target.os) {
+          <dt>Family</dt>
+          <dd>{{ familyText(target.os) }}</dd>
+        }
+        @if (target.last_error) {
+          <dt>Last error</dt>
+          <dd class="mono error">{{ target.last_error }}</dd>
+        }
+      </dl>
+    </clr-dg-row-detail>
+  </clr-dg-row>
+
+  <clr-dg-footer>{{ list().length }} targets</clr-dg-footer>
+</clr-datagrid>

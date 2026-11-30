@@ -1,0 +1,87 @@
+:host {
+  display: flex;
+  align-items: center;
+  flex: 0 1 34rem;
+  min-width: 12rem;
+  margin: 0 1rem;
+}
+.box { position: relative; width: 100%; }
+.search-icon {
+  position: absolute;
+  left: 0.6rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--cds-alias-typography-color-200);
+  pointer-events: none;
+}
+input {
+  width: 100%;
+  height: 2.1rem;
+  padding: 0 2rem 0 2.1rem;
+  border: 1px solid var(--cds-alias-object-border-color);
+  border-radius: var(--cds-alias-object-border-radius-200, 0.3rem);
+  background: var(--cds-alias-object-app-background);
+  color: var(--cds-alias-typography-color-400);
+  font: inherit;
+  font-size: var(--clr-base-typography-font-size-inline);
+}
+input:focus {
+  outline: none;
+  border-color: var(--cds-alias-object-interaction-color);
+  box-shadow: 0 0 0 1px var(--cds-alias-object-interaction-color);
+}
+input::placeholder { color: var(--cds-alias-typography-color-200); }
+.hint {
+  position: absolute;
+  right: 0.5rem;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 0 0.35rem;
+  border: 1px solid var(--cds-alias-object-border-color);
+  border-radius: 0.2rem;
+  font-size: 0.7rem;
+  line-height: 1.1rem;
+  color: var(--cds-alias-typography-color-200);
+}
+.panel {
+  position: absolute;
+  top: calc(100% + 0.3rem);
+  left: 0;
+  right: 0;
+  z-index: 1000;
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: 0.3rem 0;
+  border: 1px solid var(--cds-alias-object-border-color);
+  border-radius: var(--cds-alias-object-border-radius-200, 0.3rem);
+  background: var(--cds-alias-object-overlay-background, var(--cds-alias-object-container-background));
+  box-shadow: var(--cds-alias-object-shadow-200);
+  white-space: normal;
+}
+.group {
+  padding: 0.4rem 0.8rem 0.2rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--cds-alias-typography-color-200);
+}
+.result {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.8rem;
+  cursor: pointer;
+  color: var(--cds-alias-typography-color-400);
+}
+.result.active { background: var(--cds-alias-object-interaction-background-hover); }
+.title { font-weight: 600; }
+.detail {
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  color: var(--cds-alias-typography-color-200);
+}
+.empty { padding: 0.5rem 0.8rem; color: var(--cds-alias-typography-color-200); }

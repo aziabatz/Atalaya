@@ -1,0 +1,11 @@
+@let point = stacked().point;
+<div class="tooltip-date">{{ date() }}</div>
+@for (severity of severities; track severity) {
+  <div class="row">
+    <span [class]="'swatch ' + severity"></span>{{ labels[severity] }}
+    <strong>{{ point.findings[severity] }}</strong>
+  </div>
+}
+<div class="row total">Total <strong>{{ stacked().total }}</strong></div>
+<div class="row"><span class="swatch kev-swatch"></span>Known exploited <strong>{{ point.kev }}</strong></div>
+<div class="row">Fixed that day <strong>{{ point.fixed }}</strong></div>

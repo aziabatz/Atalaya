@@ -1,0 +1,27 @@
+<div class="card-header">Active findings by severity</div>
+<div class="card-block">
+  @if (total()) {
+    <div class="bar" role="img" [attr.aria-label]="barLabel()">
+      @for (severity of severities; track severity) {
+        @if (counts()[severity]) {
+          <span
+            [class]="'seg ' + severity"
+            [style.flex-grow]="counts()[severity]"
+            [title]="labels[severity] + ': ' + counts()[severity]"
+          ></span>
+        }
+      }
+    </div>
+    <ul class="legend">
+      @for (severity of severities; track severity) {
+        <li>
+          <span [class]="'swatch ' + severity"></span>
+          {{ labels[severity] }}
+          <strong>{{ counts()[severity] }}</strong>
+        </li>
+      }
+    </ul>
+  } @else {
+    <p class="muted">No active findings.</p>
+  }
+</div>

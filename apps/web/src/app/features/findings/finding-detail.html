@@ -1,0 +1,54 @@
+<p>{{ finding().summary }}</p>
+<p class="muted small">
+  Updating <span class="mono">{{ finding().source_package }}</span>
+  @if (finding().fixed_version) {
+    to <span class="mono">{{ finding().fixed_version }}</span> or later fixes the advisory.
+  } @else {
+    : there is no fixed version yet.
+  }
+  {{ detectionText() }}
+</p>
+@if (hasTriageNote()) {
+  <p class="small">
+    {{ triageText() }}
+  </p>
+}
+@if (kevText() || epssText()) {
+  <p class="muted small">
+    @if (kevText()) {
+      {{ kevText() }}
+    }
+    @if (epssText()) {
+      {{ epssText() }}
+    }
+  </p>
+}
+@if (finding().cves.length) {
+  <div class="cves">
+    @for (cve of finding().cves; track cve) {
+      <a class="mono" [href]="osvUrl(cve)" target="_blank" rel="noopener">{{ cve }}</a>
+    }
+  </div>
+}
+@if (finding().history?.length) {
+  <div class="history-title small">History</div>
+  <ol class="history small">
+    @for (entry of finding().history; track $index) {
+      <li>
+        <span class="muted nowrap">{{ formatTime(entry.time) }}</span>
+        <span>
+          {{ historyTransition(entry) }}
+          @if (entry.until) {
+            <span class="muted">until {{ formatDay(entry.until) }}</span>
+          }
+          @if (entry.comment) {
+            <span class="muted">· {{ entry.comment }}</span>
+          }
+          @if (entry.automatic) {
+            <span class="muted">(automatic)</span>
+          }
+        </span>
+      </li>
+    }
+  </ol>
+}

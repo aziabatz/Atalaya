@@ -1,0 +1,59 @@
+<div class="box" role="search">
+  <cds-icon shape="search" class="search-icon"></cds-icon>
+  <input
+    #input
+    type="search"
+    placeholder="Search hosts, advisories, CVEs, packages…"
+    aria-label="Search hosts, advisories, CVEs and packages"
+    role="combobox"
+    aria-controls="global-search-results"
+    [attr.aria-expanded]="open()"
+    [attr.aria-activedescendant]="activeDescendant()"
+    [value]="query()"
+    (input)="onInput(inputValue($event))"
+    (focus)="onFocus()"
+    (blur)="focused.set(false)"
+    (keydown)="onKeydown($event)"
+  />
+  @if (!focused()) {
+    <kbd class="hint" aria-hidden="true">/</kbd>
+  }
+
+  @if (open()) {
+    <div class="panel" id="global-search-results" role="listbox">
+      @if (loading()) {
+        <div class="empty"><span class="spinner spinner-inline"></span> Loading…</div>
+      } @else if (!allResults().length && packagesPending()) {
+        <div class="empty"><span class="spinner spinner-inline"></span> Searching packages…</div>
+      } @else if (!allResults().length) {
+        <div class="empty">No matches for “{{ trimmedQuery() }}”.</div>
+      } @else {
+        @for (group of groups(); track group.name) {
+          <div class="group">{{ group.name }}</div>
+          @for (result of group.results; track result.kind + result.title + result.detail) {
+            @let index = indexOf(result);
+            <div
+              class="result"
+              role="option"
+              [id]="resultId(index)"
+              [class.active]="index === activeIndex()"
+              [attr.aria-selected]="index === activeIndex()"
+              (mousedown)="$event.preventDefault()"
+              (mouseenter)="activeIndex.set(index)"
+              (click)="go(result)"
+            >
+              @if (result.kind === 'target') {
+                <app-os-icon [os]="result.os ?? null" />
+              }
+              <span class="title" [class.mono]="result.kind !== 'target'">{{ result.title }}</span>
+              @if (result.severity) {
+                <app-severity-label [severity]="result.severity" />
+              }
+              <span class="detail">{{ result.detail }}</span>
+            </div>
+          }
+        }
+      }
+    </div>
+  }
+</div>

@@ -1,0 +1,10 @@
+.alert { margin-bottom: 0.6rem; }
+.small { font-size: 0.7rem; }
+.fields {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  align-items: baseline;
+  gap: 0.8rem 1rem;
+}
+.fields label { font-weight: 600; }
+.fields .clr-textarea { width: 100%; }

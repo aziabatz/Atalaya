@@ -1,0 +1,19 @@
+<div class="card-header">Latest scans</div>
+<div class="card-block">
+  @if (scans().length) {
+    <ul class="scans">
+      @for (scan of scans(); track scan.id) {
+        <li>
+          <cds-icon [shape]="statusIcon(scan)" [status]="statusColor(scan)" solid></cds-icon>
+          <span class="scan-target">{{ scan.target_name }}</span>
+          <span class="muted small">{{ scan.started | date: 'dd/MM HH:mm' }}</span>
+        </li>
+      }
+    </ul>
+  } @else {
+    <p class="muted">No scans yet.</p>
+  }
+</div>
+<div class="card-footer">
+  <a class="btn btn-sm btn-link" routerLink="/scans">View history</a>
+</div>

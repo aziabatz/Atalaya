@@ -1,0 +1,21 @@
+.tooltip-date { font-weight: 600; margin-bottom: 0.2rem; }
+.row { display: flex; align-items: center; gap: 0.3rem; }
+.row strong { margin-left: auto; padding-left: 1rem; font-variant-numeric: tabular-nums; }
+.row.total { border-top: 1px solid var(--cds-alias-object-border-color); margin-top: 0.2rem; }
+.swatch {
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 2px;
+  margin-right: 0.25rem;
+}
+.swatch.critical { background: var(--sev-critical); }
+.swatch.high { background: var(--sev-high); }
+.swatch.medium { background: var(--sev-medium); }
+.swatch.low { background: var(--sev-low); }
+.kev-swatch {
+  height: 0;
+  border-top: 2px dashed var(--cds-alias-typography-color-500);
+  border-radius: 0;
+  vertical-align: middle;
+}

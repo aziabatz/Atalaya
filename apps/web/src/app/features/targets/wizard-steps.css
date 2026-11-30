@@ -1,0 +1,28 @@
+:host { display: block; }
+.steps {
+  display: flex;
+  gap: 1.2rem;
+  list-style: none;
+  margin: 0 0 1rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--cds-alias-object-border-color, #ccc);
+}
+.steps li { color: var(--cds-alias-typography-color-200, #666); }
+.steps li.current { font-weight: 600; color: inherit; }
+.steps .num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.2rem;
+  height: 1.2rem;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+  font-size: 0.7rem;
+  margin-right: 0.2rem;
+}
+.steps li.past .num,
+.steps li.current .num {
+  background: var(--cds-alias-status-info, #0072a3);
+  border-color: var(--cds-alias-status-info, #0072a3);
+  color: #fff;
+}

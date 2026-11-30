@@ -1,0 +1,44 @@
+@if (width() > 0) {
+  <svg
+    [attr.width]="width()"
+    [attr.height]="height"
+    role="img"
+    [attr.aria-label]="summary()"
+    (pointermove)="onPointerMove($event)"
+    (pointerleave)="hoveredIndex.set(null)"
+  >
+    @for (tick of yTicks(); track tick.value) {
+      <line class="grid" [attr.x1]="margin.left" [attr.x2]="plotRight()" [attr.y1]="tick.y" [attr.y2]="tick.y" />
+      <text class="tick" [attr.x]="margin.left - 6" [attr.y]="tick.y" text-anchor="end" dominant-baseline="middle">
+        {{ tick.value }}
+      </text>
+    }
+    @for (tick of xTicks(); track tick.x) {
+      <text class="tick" [attr.x]="tick.x" [attr.y]="height - 6" [attr.text-anchor]="tick.anchor">{{ tick.label }}</text>
+    }
+    @for (area of areas(); track $index) {
+      <path [class]="'area ' + area.severity" [attr.d]="area.path" />
+    }
+    @for (kevLine of kevLines(); track $index) {
+      <path class="kev" [attr.d]="kevLine" />
+    }
+    @if (hoveredPoint(); as hovered) {
+      <line class="guide" [attr.x1]="hovered.x" [attr.x2]="hovered.x" [attr.y1]="margin.top" [attr.y2]="plotBottom()" />
+    }
+  </svg>
+  @if (hoveredPoint(); as hovered) {
+    <div
+      class="tooltip-box"
+      app-trend-tooltip
+      [stacked]="hovered"
+      [style.left.px]="hovered.x"
+      [class.flip]="tooltipOnLeft()"
+    ></div>
+  }
+}
+<ul class="legend">
+  @for (severity of severities; track severity) {
+    <li><span [class]="'swatch ' + severity"></span>{{ labels[severity] }}</li>
+  }
+  <li><span class="swatch kev-swatch"></span>Known exploited</li>
+</ul>

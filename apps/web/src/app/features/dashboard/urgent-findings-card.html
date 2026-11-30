@@ -1,0 +1,38 @@
+<div class="card-header">Critical and high</div>
+<div class="card-block">
+  @if (findings().length) {
+    <table class="table table-compact">
+      <thead>
+        <tr>
+          <th class="left">Advisory</th>
+          <th class="left">Severity</th>
+          <th class="left">Package</th>
+          <th class="left">Installed → fixed</th>
+          <th class="left">Target</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (finding of findings(); track finding.id) {
+          <tr>
+            <td class="left">
+              <span class="mono">{{ finding.advisory_id }}</span>
+              @if (finding.kev) {
+                <span class="kev" [title]="'Known exploited (CISA KEV) since ' + finding.kev.date_added">Exploited</span>
+              }
+              <div class="muted small">{{ finding.cves.length }} CVE</div>
+            </td>
+            <td class="left"><app-severity-label [severity]="finding.severity" /></td>
+            <td class="left mono">{{ finding.source_package }}</td>
+            <td class="left mono small">{{ finding.installed }} → {{ finding.fixed_version ?? 'no fix' }}</td>
+            <td class="left">{{ finding.target_name }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  } @else {
+    <p class="muted">No critical or high findings.</p>
+  }
+</div>
+<div class="card-footer">
+  <a class="btn btn-sm btn-link" routerLink="/findings">View all findings</a>
+</div>

@@ -1,0 +1,64 @@
+<div class="card">
+  <div class="card-header">Notifications</div>
+  @if (draft(); as draftSettings) {
+    <div
+      class="card-block"
+      app-notification-rules-settings
+      [rules]="draftSettings.rules"
+      (rulesChange)="updateDraft('rules', $event)"
+    ></div>
+
+    <div
+      class="card-block"
+      app-email-channel-settings
+      [email]="draftSettings.email"
+      (emailChange)="updateDraft('email', $event)"
+      [(recipients)]="recipients"
+      [(passwordEdit)]="passwordEdit"
+      [(clientSecretEdit)]="clientSecretEdit"
+    >
+      <div
+        app-channel-test
+        channel="email"
+        [busy]="busy()"
+        [testing]="testing()"
+        [result]="testResult()"
+        (saveAndTest)="saveAndTest('email')"
+      ></div>
+    </div>
+
+    <div
+      class="card-block"
+      app-webhook-channel-settings
+      [webhook]="draftSettings.webhook"
+      (webhookChange)="updateDraft('webhook', $event)"
+      [(secretEdit)]="webhookSecretEdit"
+    >
+      <div
+        app-channel-test
+        channel="webhook"
+        [busy]="busy()"
+        [testing]="testing()"
+        [result]="testResult()"
+        (saveAndTest)="saveAndTest('webhook')"
+      ></div>
+    </div>
+
+    <div class="card-footer">
+      <button type="button" class="btn btn-primary btn-sm" [disabled]="busy()" (click)="save()">
+        Save
+      </button>
+      @if (saved()) {
+        <span class="saved"><cds-icon shape="check-circle" status="success"></cds-icon> Saved</span>
+      }
+      @if (saveError()) {
+        <span class="error small">{{ saveError() }}</span>
+      }
+      <a class="history" routerLink="/notifications">History</a>
+    </div>
+  } @else if (settings.error()) {
+    <div class="card-block"><span class="error">Could not load the notification settings.</span></div>
+  } @else {
+    <div class="card-block"><span class="spinner spinner-inline"></span></div>
+  }
+</div>

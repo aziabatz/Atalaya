@@ -1,0 +1,245 @@
+<div class="page-header">
+  <h2>Findings</h2>
+</div>
+
+@if (findings.error()) {
+  <div class="alert alert-danger alert-sm" role="alert">
+    <div class="alert-items">
+      <div class="alert-item static">
+        <div class="alert-icon-wrapper">
+          <cds-icon class="alert-icon" shape="error-standard"></cds-icon>
+        </div>
+        <span class="alert-text">Could not load the findings.</span>
+      </div>
+    </div>
+  </div>
+}
+
+<div class="toolbar">
+  <input
+    type="search"
+    class="clr-input search"
+    placeholder="Advisory, CVE, package or target"
+    aria-label="Search findings"
+    [value]="search()"
+    (input)="search.set(inputValue($event))"
+  />
+  <div class="clr-select-wrapper">
+    <select
+      class="clr-select"
+      aria-label="Filter by group"
+      (change)="filterGroup(inputValue($event))"
+    >
+      <option value="" [selected]="!group()">All groups</option>
+      @for (groupOption of groupList(); track groupOption.id) {
+        <option [value]="groupOption.id" [selected]="groupOption.id === group()">{{ groupOption.name }}</option>
+      }
+    </select>
+  </div>
+  <div class="btn-group btn-sm" role="group" aria-label="Filter by status">
+    @for (option of filters; track option.value) {
+      <button
+        type="button"
+        class="btn"
+        [class.btn-primary]="filter() === option.value"
+        [class.btn-outline]="filter() !== option.value"
+        (click)="filter.set(option.value)"
+      >
+        {{ option.text }} ({{ countByFilter()[option.value] }})
+      </button>
+    }
+  </div>
+  <div class="clr-toggle-wrapper">
+    <input
+      type="checkbox"
+      class="clr-toggle"
+      id="kev-only"
+      [checked]="kevOnly()"
+      (change)="kevOnly.set(!kevOnly())"
+    />
+    <label for="kev-only">Known exploited only</label>
+  </div>
+  <div class="totals">
+    @for (severity of severities; track severity) {
+      <span>{{ labels[severity] }}: <strong>{{ bySeverity()[severity] }}</strong></span>
+    }
+    <span>CVEs: <strong>{{ cveCount() }}</strong></span>
+    <span>Exploited: <strong>{{ kevCount() }}</strong></span>
+  </div>
+  @if (target()) {
+    <a
+      class="btn btn-sm btn-link"
+      routerLink="/findings"
+      [queryParams]="{ target: null }"
+      queryParamsHandling="merge"
+      >Clear target filter</a
+    >
+  }
+  <a
+    class="btn btn-outline btn-icon export"
+    [href]="exportUrl()"
+    title="Export CSV"
+    aria-label="Export CSV"
+    download
+  >
+    <cds-icon shape="download"></cds-icon>
+  </a>
+</div>
+
+@if (actionError()) {
+  <div class="alert alert-danger alert-sm" role="alert">
+    <div class="alert-items">
+      <div class="alert-item static">
+        <div class="alert-icon-wrapper">
+          <cds-icon class="alert-icon" shape="error-standard"></cds-icon>
+        </div>
+        <span class="alert-text">{{ actionError() }}</span>
+      </div>
+    </div>
+  </div>
+}
+
+<clr-datagrid
+  clrDgSelectionType="multi"
+  [clrDgSelected]="selected()"
+  (clrDgSelectedChange)="selected.set($event)"
+  [clrDgLoading]="findings.isLoading()"
+>
+  <clr-dg-action-bar>
+    <span class="muted">
+      {{ selectionText() }}
+    </span>
+    <div class="bulk">
+      <button
+        type="button"
+        class="btn btn-outline btn-icon"
+        title="Acknowledge"
+        aria-label="Acknowledge"
+        [disabled]="!selected().length"
+        (click)="openTriage('acknowledged', selected())"
+      >
+        <cds-icon shape="check"></cds-icon>
+      </button>
+      <button
+        type="button"
+        class="btn btn-outline btn-icon"
+        title="Ignore"
+        aria-label="Ignore"
+        [disabled]="!selected().length"
+        (click)="openTriage('ignored', selected())"
+      >
+        <cds-icon shape="eye-hide"></cds-icon>
+      </button>
+      <button
+        type="button"
+        class="btn btn-outline btn-icon"
+        title="Reopen"
+        aria-label="Reopen"
+        [disabled]="!selected().length || busy()"
+        (click)="reopen(selected())"
+      >
+        <cds-icon shape="undo"></cds-icon>
+      </button>
+    </div>
+  </clr-dg-action-bar>
+
+  <clr-dg-column [clrDgField]="'advisory_id'">Advisory</clr-dg-column>
+  <clr-dg-column
+    [clrDgSortBy]="ascendingRiskComparator"
+    [clrDgSortOrder]="descending"
+    title="Known exploited (CISA KEV) first, then by EPSS, then by severity"
+  >Risk</clr-dg-column>
+  <clr-dg-column [clrDgSortBy]="severityComparator">Severity</clr-dg-column>
+  <clr-dg-column
+    [clrDgSortBy]="epssComparator"
+    title="EPSS: probability of exploitation in the next 30 days (highest CVE)"
+  >EPSS</clr-dg-column>
+  <clr-dg-column [clrDgField]="'source_package'">Package</clr-dg-column>
+  <clr-dg-column>Version</clr-dg-column>
+  <clr-dg-column [clrDgField]="'target_name'">Target</clr-dg-column>
+  <clr-dg-column>CVE</clr-dg-column>
+  <clr-dg-column>Status</clr-dg-column>
+
+  <clr-dg-placeholder>
+    @if (nothingFound()) {
+      No findings. Sync OSV in Sources and scan the targets.
+    } @else {
+      No findings match this filter.
+    }
+  </clr-dg-placeholder>
+
+  <clr-dg-row
+    *clrDgItems="let finding of visible()"
+    [clrDgItem]="finding"
+    [clrDgSelectable]="finding.status !== 'fixed'"
+  >
+    @if (finding.status !== 'fixed') {
+      <clr-dg-action-overflow>
+        @if (finding.status !== 'open') {
+          <button class="action-item" (click)="reopen([finding])">Reopen</button>
+        }
+        <button class="action-item" (click)="openTriage('acknowledged', [finding])">Acknowledge…</button>
+        <button class="action-item" (click)="openTriage('ignored', [finding])">Ignore…</button>
+      </clr-dg-action-overflow>
+    }
+
+    <clr-dg-cell class="nowrap">
+      <a class="mono" [href]="osvUrl(finding.advisory_id)" target="_blank" rel="noopener">{{ finding.advisory_id }}</a>
+    </clr-dg-cell>
+    <clr-dg-cell>
+      @if (finding.kev) {
+        <span class="kev" [title]="kevTitle(finding)">Exploited</span>
+      }
+    </clr-dg-cell>
+    <clr-dg-cell><app-severity-label [severity]="finding.severity" /></clr-dg-cell>
+    <clr-dg-cell class="nowrap">
+      @if (finding.epss) {
+        <span [title]="'Percentile ' + (finding.epss.percentile | percent: '1.0-1')">{{
+          finding.epss.score | percent: '1.0-1'
+        }}</span>
+      } @else {
+        <span class="muted">–</span>
+      }
+    </clr-dg-cell>
+    <clr-dg-cell class="mono nowrap">{{ finding.source_package }}</clr-dg-cell>
+    <clr-dg-cell class="mono small nowrap">
+      {{ finding.installed }}
+      @if (finding.fixed_version) {
+        <div class="fix">→ {{ finding.fixed_version }}</div>
+      } @else {
+        <div class="muted">no fix</div>
+      }
+    </clr-dg-cell>
+    <clr-dg-cell>{{ finding.target_name }}</clr-dg-cell>
+    <clr-dg-cell>
+      <span [title]="finding.cves.join(', ')">{{ finding.cves.length }}</span>
+    </clr-dg-cell>
+    <clr-dg-cell class="nowrap">
+      <span [title]="finding.comment ?? ''">{{ statusText[finding.status] }}</span>
+      @if (finding.status === 'fixed' && finding.fixed_at) {
+        <div class="muted small">{{ finding.fixed_at | date: 'dd/MM/yyyy' }}</div>
+      } @else if (finding.until) {
+        <div class="muted small">until {{ finding.until | date: 'dd/MM/yyyy' }}</div>
+      }
+    </clr-dg-cell>
+
+    <clr-dg-row-detail *clrIfExpanded>
+      <div class="detail" app-finding-detail [finding]="finding"></div>
+    </clr-dg-row-detail>
+  </clr-dg-row>
+
+  <clr-dg-footer>
+    <clr-dg-pagination #pagination [clrDgPageSize]="25">
+      <clr-dg-page-size [clrPageSizeOptions]="[25, 50, 100]">Per page</clr-dg-page-size>
+      {{ pagination.firstItem + 1 }}–{{ pagination.lastItem + 1 }} of
+      {{ pagination.totalItems }} findings
+    </clr-dg-pagination>
+  </clr-dg-footer>
+</clr-datagrid>
+
+<app-triage-dialog
+  [(request)]="triage"
+  [busy]="busy()"
+  [error]="triageError()"
+  (confirmed)="saveTriage($event)"
+/>

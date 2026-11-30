@@ -1,0 +1,5 @@
+:host { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.8rem; }
+:host .btn { margin: 0; }
+.saved { display: inline-flex; align-items: center; gap: 0.3rem; }
+.small { font-size: 0.7rem; }
+.error { color: var(--cds-alias-status-danger); }

@@ -1,0 +1,76 @@
+<div class="card">
+  <div class="card-header">Schedule</div>
+  <div class="card-block">
+    @if (schedule.hasValue()) {
+      @let scheduleSettings = schedule.value();
+      <dl class="fields">
+        <dt>Scheduled scans</dt>
+        <dd>
+          <div class="clr-toggle-wrapper">
+            <input
+              type="checkbox"
+              id="scans-enabled"
+              class="clr-toggle"
+              [checked]="scheduleSettings.scans_enabled"
+              [disabled]="saving()"
+              (change)="setScansEnabled($event)"
+            />
+            <label for="scans-enabled">Scan every target periodically</label>
+          </div>
+        </dd>
+
+        <dt>Scan every</dt>
+        <dd>
+          <div class="clr-select-wrapper">
+            <select
+              class="clr-select"
+              aria-label="Scan interval"
+              [disabled]="!scheduleSettings.scans_enabled || saving()"
+              (change)="setScanInterval($event)"
+            >
+              @for (hours of intervals; track hours) {
+                <option [value]="hours" [selected]="hours === scheduleSettings.scan_interval_hours">
+                  {{ intervalText(hours) }}
+                </option>
+              }
+            </select>
+          </div>
+          <p class="muted small">
+            Each source is synced on its own interval, set in Sources.
+          </p>
+        </dd>
+
+        <dt>Worker</dt>
+        <dd class="status">
+          @if (scheduleSettings.worker_running) {
+            <cds-icon shape="check-circle" status="success" solid></cds-icon>
+            Running · last heartbeat {{ scheduleSettings.worker_heartbeat | date: 'HH:mm:ss' }}
+          } @else {
+            <cds-icon shape="error-standard" status="warning" solid></cds-icon>
+            <span>
+              Worker not running
+              @if (scheduleSettings.worker_heartbeat) {
+                <span class="muted">
+                  · last heartbeat {{ scheduleSettings.worker_heartbeat | date: 'dd/MM/yyyy HH:mm' }}
+                </span>
+              }
+            </span>
+          }
+        </dd>
+      </dl>
+      @if (!scheduleSettings.worker_running) {
+        <p class="muted small">
+          Nothing is scanned or synced on schedule until the
+          <span class="mono">worker</span> service is started.
+        </p>
+      }
+      @if (saveError()) {
+        <p class="error small">{{ saveError() }}</p>
+      }
+    } @else if (schedule.error()) {
+      <span class="error">Could not load the schedule.</span>
+    } @else {
+      <span class="spinner spinner-inline"></span>
+    }
+  </div>
+</div>

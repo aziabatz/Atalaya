@@ -1,0 +1,12 @@
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  margin-bottom: 0.4rem;
+  font-size: var(--clr-base-typography-font-size-caption);
+}
+.alert { margin-bottom: 0.6rem; }
+.title { display: flex; align-items: center; gap: 0.5rem; --os-icon-size: 1.5rem; }
+.facts { margin-top: 0; }
+clr-tabs { display: block; margin-top: 1rem; }
+.loading { padding: 1rem 0; }

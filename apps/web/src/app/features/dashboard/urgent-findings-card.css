@@ -1,0 +1,3 @@
+:host .table { margin-top: 0; }
+.small { font-size: 0.7rem; }
+.kev { color: var(--sev-critical); font-weight: 600; margin-left: 0.4rem; }

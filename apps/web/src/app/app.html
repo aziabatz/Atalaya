@@ -1,0 +1,77 @@
+<clr-main-container>
+  <clr-header>
+    <div class="branding">
+      <a class="nav-link" routerLink="/">
+        <img class="logo" src="assets/atalaya.svg" alt="" />
+        <span class="title">Atalaya</span>
+      </a>
+    </div>
+    <app-global-search />
+    <div class="header-actions">
+      <app-health-status />
+      <a class="nav-link nav-icon" routerLink="/notifications" aria-label="Notifications">
+        <cds-icon shape="bell"></cds-icon>
+      </a>
+      <button
+        type="button"
+        class="nav-link nav-icon"
+        [attr.aria-label]="themeToggleLabel()"
+        [title]="themeToggleLabel()"
+        (click)="theme.toggle()"
+      >
+        <cds-icon [shape]="themeToggleIcon()"></cds-icon>
+      </button>
+    </div>
+  </clr-header>
+
+  <div class="content-container">
+    <clr-vertical-nav
+      [clr-nav-level]="1"
+      [clrVerticalNavCollapsible]="true"
+      [clrVerticalNavCollapsed]="navCollapsed()"
+      (clrVerticalNavCollapsedChange)="setNavCollapsed($event)"
+      clrVerticalNavToggleLabel="Collapse or expand the menu"
+    >
+      <a clrVerticalNavLink routerLink="/dashboard" routerLinkActive="active">
+        <cds-icon shape="dashboard" clrVerticalNavIcon></cds-icon>
+        Dashboard
+      </a>
+      <div class="nav-divider" role="separator"></div>
+      <a clrVerticalNavLink routerLink="/targets" routerLinkActive="active">
+        <cds-icon shape="host" clrVerticalNavIcon></cds-icon>
+        Targets
+      </a>
+      <a clrVerticalNavLink routerLink="/groups" routerLinkActive="active">
+        <cds-icon shape="host-group" clrVerticalNavIcon></cds-icon>
+        Groups
+      </a>
+      <a clrVerticalNavLink routerLink="/findings" routerLinkActive="active">
+        <cds-icon shape="shield-x" clrVerticalNavIcon></cds-icon>
+        Findings
+        @if (activeCriticalFindings()) {
+          <span class="sev critical nav-badge">{{ activeCriticalFindings() }}</span>
+        }
+      </a>
+      <a clrVerticalNavLink routerLink="/sources" routerLinkActive="active">
+        <cds-icon shape="library" clrVerticalNavIcon></cds-icon>
+        Sources
+      </a>
+      <a clrVerticalNavLink routerLink="/scans" routerLinkActive="active">
+        <cds-icon shape="history" clrVerticalNavIcon></cds-icon>
+        Scans
+      </a>
+      <a clrVerticalNavLink routerLink="/notifications" routerLinkActive="active">
+        <cds-icon shape="bell" clrVerticalNavIcon></cds-icon>
+        Notifications
+      </a>
+      <div class="nav-divider" role="separator"></div>
+      <a clrVerticalNavLink routerLink="/settings" routerLinkActive="active">
+        <cds-icon shape="cog" clrVerticalNavIcon></cds-icon>
+        Settings
+      </a>
+    </clr-vertical-nav>
+    <main class="content-area">
+      <router-outlet />
+    </main>
+  </div>
+</clr-main-container>

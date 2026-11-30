@@ -1,0 +1,21 @@
+.alert { margin-bottom: 0.6rem; }
+.nowrap { white-space: nowrap; }
+.destination, .error {
+  display: block;
+  max-width: 18rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.7rem;
+}
+.error { color: var(--cds-alias-status-danger); }
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 3rem 1rem;
+  color: var(--cds-alias-typography-color-200);
+}
+.empty h3 { margin-top: 0.8rem; }
+.empty p { max-width: 28rem; }

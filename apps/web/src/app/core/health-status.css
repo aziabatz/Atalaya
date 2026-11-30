@@ -1,0 +1,14 @@
+:host { display: flex; }
+.nav-link { display: flex; align-items: center; justify-content: center; }
+.dot {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--cds-alias-status-neutral, #8c8c8c);
+}
+.dot.ok { background: var(--cds-alias-status-success, #5eb715); }
+.dot.db { background: var(--cds-alias-status-warning, #ffdc0b); }
+.dot.down { background: var(--cds-alias-status-danger, #e02200); }
+.dot.loading { animation: pulse 1s infinite alternate; }
+@keyframes pulse { from { opacity: 0.3; } to { opacity: 1; } }
+.checked { opacity: 0.7; }

@@ -1,0 +1,14 @@
+<button type="button" class="btn btn-outline btn-sm" [disabled]="busy()" (click)="saveAndTest.emit()">
+  <cds-icon [shape]="icon()"></cds-icon>
+  Save and send a test
+</button>
+@if (running()) {
+  <span class="spinner spinner-inline"></span>
+}
+@if (ownResult(); as result) {
+  @if (result.ok) {
+    <span class="saved"><cds-icon shape="check-circle" status="success"></cds-icon> Sent</span>
+  } @else {
+    <span class="error small mono">{{ result.error }}</span>
+  }
+}
