@@ -110,3 +110,30 @@ def test_alpine_uses_origin_as_source_package():
     assert ssl.version == ssl.source_version == "3.3.2-r0"
     assert ssl.purl == "pkg:apk/alpine/libssl3@3.3.2-r0?arch=x86_64"
     assert packages["busybox-binsh"].source_name == "busybox"
+
+
+def test_running_kernel_codename_and_enabled_modules():
+    result = parse_output(
+        "ID=rhel\nVERSION_ID=8.8\nVERSION_CODENAME=ootpa\n\n"
+        "ATALAYA_RUNNING_KERNEL=4.18.0-477.el8.x86_64\n@@ATALAYA-MODULES\n"
+        "[nodejs]\nname=nodejs\nstream=20\nprofiles=\nstate=enabled\n"
+        "[php]\nname=php\nstate=disabled\nstream=8.2\n@@ATALAYA:rpm\n"
+        "bash\t0\t4.4\t1.el8\tx86_64\tbash-4.4-1.el8.src.rpm\n"
+    )
+    assert result.os.codename == "ootpa"
+    assert result.running_kernel == "4.18.0-477.el8.x86_64"
+    assert result.enabled_modules == ["nodejs:20"]
+
+
+def test_a_scan_without_packages_is_an_error():
+    with pytest.raises(ScanError, match="no packages"):
+        parse_output("ID=rocky\nVERSION_ID=9.7\n@@ATALAYA:rpm\n")
+
+
+def test_held_debian_packages_are_installed():
+    result = parse_output(
+        "ID=debian\nVERSION_ID=13\n@@ATALAYA:dpkg\n"
+        "openssl\t3.5-1\tamd64\topenssl\t3.5-1\thi \n"
+        "curl\t8.1-1\tamd64\tcurl\t8.1-1\trc \n"
+    )
+    assert [package.name for package in result.packages] == ["openssl"]

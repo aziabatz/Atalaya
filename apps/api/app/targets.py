@@ -259,6 +259,8 @@ async def store_successful_scan(
         container_count = len(compose.containers)
     return {
         "os": result.os.model_dump(),
+        "running_kernel": result.running_kernel,
+        "enabled_modules": result.enabled_modules,
         "packages": len(result.packages),
         "last_status": "ok",
         "last_error": None,

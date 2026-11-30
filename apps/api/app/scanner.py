@@ -1,7 +1,8 @@
 import asyncio
+import configparser
 import os
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -10,6 +11,8 @@ from app import containers
 from app.ssh import private_key_path
 
 MARKER = "@@ATALAYA:"
+MODULES_MARKER = "@@ATALAYA-MODULES"
+RUNNING_KERNEL_KEY = "ATALAYA_RUNNING_KERNEL"
 
 DPKG_FORMAT = "\\t".join(
     [
@@ -27,15 +30,21 @@ RPM_FORMAT = "\\t".join(
 
 REMOTE_SCRIPT_FOR_SH_STDIN = f"""
 cat /etc/os-release
+echo
+echo "{RUNNING_KERNEL_KEY}=$(uname -r)"
+echo '{MODULES_MARKER}'
+for module in /etc/dnf/modules.d/*.module; do
+    [ -r "$module" ] && cat "$module" && echo
+done
 if command -v dpkg-query >/dev/null 2>&1; then
     echo '{MARKER}dpkg'
-    dpkg-query -W -f='{DPKG_FORMAT}\\n'
+    dpkg-query -W -f='{DPKG_FORMAT}\\n' || exit 1
 elif [ -r /lib/apk/db/installed ]; then
     echo '{MARKER}apk'
-    grep -E '^[PVAo]:' /lib/apk/db/installed
+    grep -E '^[PVAo]:' /lib/apk/db/installed || exit 1
 elif command -v rpm >/dev/null 2>&1; then
     echo '{MARKER}rpm'
-    rpm -qa --qf '{RPM_FORMAT}\\n'
+    rpm -qa --qf '{RPM_FORMAT}\\n' || exit 1
 else
     echo '{MARKER}none'
 fi
@@ -43,7 +52,7 @@ fi
 
 SSH_TIMEOUT = 120
 KEYSCAN_TIMEOUT_SECONDS = 5
-DPKG_INSTALLED_STATUS = "ii"
+DPKG_STATUS_OF_INSTALLED_PACKAGES = ("ii", "hi")
 NO_EPOCH = ("", "0")
 FIRST_SLE_VERSION_WITHOUT_SERVICE_PACKS = 16
 SLE_PRODUCTS = {
@@ -58,6 +67,7 @@ class OsInfo(BaseModel):
     id_like: list[str] = []
     version_id: str | None = None
     pretty_name: str | None = None
+    codename: str | None = None
 
 
 class Package(BaseModel):
@@ -74,6 +84,8 @@ class Package(BaseModel):
 class ScanResult:
     os: OsInfo
     packages: list[Package]
+    running_kernel: str | None = None
+    enabled_modules: list[str] = field(default_factory=list)
     compose: containers.ComposeScan | None = None
 
 
@@ -85,12 +97,16 @@ def unquote(value: str) -> str:
     return value.strip().strip('"').strip("'")
 
 
-def parse_os_release(text: str) -> OsInfo:
+def parse_key_values(text: str) -> dict[str, str]:
     values: dict[str, str] = {}
     for line in text.splitlines():
         key, has_equals, value = line.partition("=")
         if has_equals:
             values[key.strip()] = unquote(value)
+    return values
+
+
+def parse_os_release(values: dict[str, str]) -> OsInfo:
     if "ID" not in values:
         raise ScanError("Could not read /etc/os-release")
     return OsInfo(
@@ -98,7 +114,22 @@ def parse_os_release(text: str) -> OsInfo:
         id_like=values.get("ID_LIKE", "").split(),
         version_id=values.get("VERSION_ID"),
         pretty_name=values.get("PRETTY_NAME"),
+        codename=values.get("VERSION_CODENAME"),
     )
+
+
+def parse_enabled_modules(text: str) -> list[str]:
+    parser = configparser.ConfigParser(strict=False, interpolation=None)
+    try:
+        parser.read_string(text)
+    except configparser.Error:
+        return []
+    modules = []
+    for name in parser.sections():
+        module = parser[name]
+        if module.get("state") in ("enabled", "1", "true"):
+            modules.append(f"{name}:{module.get('stream', '')}")
+    return modules
 
 
 def major_version(version: str) -> str:
@@ -169,7 +200,7 @@ def parse_dpkg(lines: list[str], os_info: OsInfo) -> list[Package]:
         if len(fields) != 6:
             continue
         name, version, arch, source_name, source_version, status = fields
-        if not status.startswith(DPKG_INSTALLED_STATUS):
+        if not status.startswith(DPKG_STATUS_OF_INSTALLED_PACKAGES):
             continue
         packages.append(
             Package(
@@ -268,10 +299,12 @@ def parse_apk(lines: list[str], os_info: OsInfo) -> list[Package]:
 
 
 def parse_output(output: str) -> ScanResult:
-    os_release, marker_found, rest = output.partition(MARKER)
+    system, marker_found, rest = output.partition(MARKER)
     if not marker_found:
         raise ScanError("Host output is missing the Atalaya marker")
-    os_info = parse_os_release(os_release)
+    os_release, _, modules = system.partition(MODULES_MARKER)
+    values = parse_key_values(os_release)
+    os_info = parse_os_release(values)
     package_manager, _, package_list = rest.partition("\n")
     lines = [line for line in package_list.splitlines() if line]
     match package_manager.strip():
@@ -283,7 +316,14 @@ def parse_output(output: str) -> ScanResult:
             packages = parse_apk(lines, os_info)
         case _:
             raise ScanError(f"No supported package manager on this system ({os_info.id})")
-    return ScanResult(os=os_info, packages=packages)
+    if not packages:
+        raise ScanError("The host returned no packages")
+    return ScanResult(
+        os=os_info,
+        packages=packages,
+        running_kernel=values.get(RUNNING_KERNEL_KEY),
+        enabled_modules=parse_enabled_modules(modules),
+    )
 
 
 def key_login_options(private_key_file: Path) -> list[str]:
