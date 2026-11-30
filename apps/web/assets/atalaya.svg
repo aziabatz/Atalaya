@@ -1,30 +1,30 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="900" height="900" viewBox="177 188 900 900" role="img" aria-labelledby="title desc">
   <title id="title">Atalaya</title>
-  <desc id="desc">Octagonal Andalusian watchtower in slate blue, with a vermilion surveillance slit.</desc>
+  <desc id="desc">Octagonal watchtower in warm terracotta, with a coral-red surveillance slit.</desc>
   <defs>
     <linearGradient id="front" x1="0" y1="0" x2="0" y2="1">
-      <stop stop-color="#172a42"/>
-      <stop offset="1" stop-color="#10213b"/>
+      <stop stop-color="#c67a59"/>
+      <stop offset="1" stop-color="#a6533c"/>
     </linearGradient>
     <linearGradient id="left" x1="0" y1="0" x2="0" y2="1">
-      <stop stop-color="#2c435d"/>
-      <stop offset="1" stop-color="#233b59"/>
+      <stop stop-color="#844432"/>
+      <stop offset="1" stop-color="#70372d"/>
     </linearGradient>
     <linearGradient id="right" x1="0" y1="0" x2="0" y2="1">
-      <stop stop-color="#456486"/>
-      <stop offset="1" stop-color="#365173"/>
+      <stop stop-color="#a86149"/>
+      <stop offset="1" stop-color="#8e4735"/>
     </linearGradient>
     <linearGradient id="upper-front" x1="0" y1="0" x2="0" y2="1">
-      <stop stop-color="#15263b"/>
-      <stop offset="1" stop-color="#192d44"/>
+      <stop stop-color="#b96e51"/>
+      <stop offset="1" stop-color="#9f513b"/>
     </linearGradient>
     <linearGradient id="upper-right" x1="0" y1="0" x2="0" y2="1">
-      <stop stop-color="#405c7a"/>
-      <stop offset="1" stop-color="#36516f"/>
+      <stop stop-color="#854836"/>
+      <stop offset="1" stop-color="#6d392d"/>
     </linearGradient>
     <linearGradient id="alert" x1="0" y1="0" x2="0" y2="1">
-      <stop stop-color="#ff4612"/>
-      <stop offset="1" stop-color="#f53c08"/>
+      <stop stop-color="#ed805b"/>
+      <stop offset="1" stop-color="#c74432"/>
     </linearGradient>
   </defs>
   <!-- Main octagonal shaft -->
@@ -36,13 +36,13 @@
   <path id="chamber-right" fill="url(#upper-right)" d="M707 270 783 296V470H707Z"/>
   <path id="window" fill="url(#alert)" d="M586 309H610V372H586Z"/>
   <!-- Upper stone cornice -->
-  <path id="roof-front" fill="#26394d" d="M447 241 710 212V253L447 272Z"/>
-  <path id="roof-right" fill="#3b5570" d="M710 212 807 260V285L710 253Z"/>
-  <path id="roof-underside" fill="#16283d" d="M447 272 710 253 807 285 784 298 706 271 469 284Z"/>
+  <path id="roof-front" fill="#704638" d="M447 241 710 212V253L447 272Z"/>
+  <path id="roof-right" fill="#8c5845" d="M710 212 807 260V285L710 253Z"/>
+  <path id="roof-underside" fill="#513025" d="M447 272 710 253 807 285 784 298 706 271 469 284Z"/>
   <!-- Parapet, with tops and return faces -->
-  <path id="battlement-left" fill="#20354d" d="M320 467 375 443V500L422 479V428L465 414V534L320 582Z"/>
-  <path id="left-merlon-return" fill="#354f69" d="M375 443 401 450V489L375 500Z"/>
-  <path id="battlement-center" fill="#253a52" d="M465 414H515V466H574V414H680V466H738V415H789V534H465Z"/>
-  <path id="battlement-right" fill="#344e6a" d="M789 415 834 430V480L880 500V443L935 467V581L789 534Z"/>
-  <path id="right-merlon-return" fill="#20374e" d="M880 443 853 451V489L880 500Z"/>
+  <path id="battlement-left" fill="#684031" d="M320 467 375 443V500L422 479V428L465 414V534L320 582Z"/>
+  <path id="left-merlon-return" fill="#8c5b49" d="M375 443 401 450V489L375 500Z"/>
+  <path id="battlement-center" fill="#744636" d="M465 414H515V466H574V414H680V466H738V415H789V534H465Z"/>
+  <path id="battlement-right" fill="#8b5947" d="M789 415 834 430V480L880 500V443L935 467V581L789 534Z"/>
+  <path id="right-merlon-return" fill="#63402f" d="M880 443 853 451V489L880 500Z"/>
 </svg>
