@@ -1,3 +1,4 @@
+import { Clipboard } from '@angular/cdk/clipboard';
 import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ClrIcon } from '@clr/angular/icon';
@@ -13,6 +14,7 @@ import { ScheduleCard } from './schedule-card';
   styleUrl: './settings.css',
 })
 export class Settings {
+  private readonly clipboard = inject(Clipboard);
   protected readonly osIcons = inject(OsIconsSetting);
   protected readonly key = httpResource<{ public_key: string; fingerprint: string }>(
     () => '/api/ssh/public-key',
@@ -25,8 +27,7 @@ export class Settings {
     this.osIcons.set(inputChecked(event));
   }
 
-  protected async copy(text: string): Promise<void> {
-    await navigator.clipboard.writeText(text);
-    this.copied.set(true);
+  protected copy(text: string): void {
+    this.copied.set(this.clipboard.copy(text));
   }
 }

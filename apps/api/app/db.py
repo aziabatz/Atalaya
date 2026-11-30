@@ -7,7 +7,7 @@ from bson.errors import InvalidId
 from fastapi import HTTPException, Request
 from pymongo import ASCENDING, DESCENDING, AsyncMongoClient
 
-MONGO_URL = os.getenv("MONGO_URL", "mongodb://localhost:27017/atalaya")
+MONGO_URL = os.getenv("MONGO_URL", "mongodb://127.0.0.1:27017/atalaya")
 SERVER_SELECTION_TIMEOUT_MS = 2000
 
 

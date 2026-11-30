@@ -15,4 +15,4 @@ dev:
 	DEV_UID=$$(id -u) DEV_GID=$$(id -g) docker compose -f compose.yml -f compose.dev.yml up --build
 
 dev-down:
-	docker compose -f compose.yml -f compose.dev.yml --profile worker down
+	docker compose -f compose.yml -f compose.dev.yml down

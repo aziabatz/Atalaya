@@ -228,3 +228,35 @@ def test_login_reports_a_database_error_without_creating_a_session(
 def test_only_the_web_app_is_outside_the_api():
     paths = {route.path for route in app.routes if hasattr(route, "path")}
     assert {path for path in paths if not path.startswith("/api/")} <= {"/{path:path}"}
+
+
+def test_login_and_logout_over_http(database: FakeMongo):
+    client = TestClient(app, base_url="http://10.0.0.5:8000")
+    origin = {"Origin": "http://10.0.0.5:8000"}
+    login = log_in(client, headers=origin)
+    cookie = login.headers["set-cookie"].lower()
+    assert "secure" not in cookie
+    assert "httponly" in cookie and "samesite=strict" in cookie
+    assert client.get("/api/session").status_code == 204
+
+    logout = client.post("/api/logout", headers=origin)
+    assert logout.status_code == 204
+    assert "secure" not in logout.headers["set-cookie"].lower()
+    assert client.get("/api/session").status_code == 401
+
+
+def test_the_cookie_is_secure_behind_an_https_proxy(database: FakeMongo):
+    client = TestClient(app, base_url="http://atalaya.test")
+    login = log_in(client, headers={"Origin": "https://atalaya.test"})
+    assert login.status_code == 204
+    assert "secure" in login.headers["set-cookie"].lower()
+
+
+@pytest.mark.parametrize(
+    "origin",
+    ["http://10.0.0.5:9000", "http://10.0.0.5", "http://evil.test", "null", ""],
+)
+def test_other_origins_cannot_change_anything_over_http(database: FakeMongo, origin: str):
+    client = TestClient(app, base_url="http://10.0.0.5:8000")
+    assert log_in(client, headers={"Origin": origin}).status_code == 403
+    assert auth.SESSION_COOKIE not in client.cookies

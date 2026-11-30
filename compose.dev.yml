@@ -7,26 +7,12 @@ services:
   atalaya:
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir app
     environment:
+      # Off by default because the worker scans the real hosts
+      RUN_WORKER: ${RUN_WORKER:-false}
       PYTHONDONTWRITEBYTECODE: "1"
     volumes:
       - ./apps/api/app:/app/app:ro
-      - ssh-dev-data:/data/ssh
     ports: !reset []
-    restart: "no"
-
-  # Off by default because it scans the real hosts
-  worker:
-    profiles: [worker]
-    environment:
-      PYTHONDONTWRITEBYTECODE: "1"
-    volumes:
-      - ./apps/api/app:/app/app:ro
-      - ssh-dev-data:/data/ssh
-    restart: "no"
-
-  mongo:
-    volumes:
-      - mongo-dev-data:/data/db
     restart: "no"
 
   web:
@@ -67,6 +53,4 @@ services:
       - web-node-modules:/node_modules
 
 volumes:
-  mongo-dev-data:
-  ssh-dev-data:
   web-node-modules:

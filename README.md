@@ -23,82 +23,70 @@ image references. However, it does not inspect the software inside container ima
 
 ### Docker
 
-You need Docker Compose on the machine running Atalaya and SSH access to the
-Linux servers you want to inventory.
+You need Docker on the machine running Atalaya and SSH access to the Linux
+servers you want to inventory. One container includes everything: the web app,
+the API, the worker and MongoDB.
+
+```sh
+docker run -d --name atalaya --restart unless-stopped \
+  --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+  -p 127.0.0.1:8000:8000 -v atalaya:/data \
+  ghcr.io/aziabatz/atalaya:edge
+docker exec -it atalaya python -m app.set_password
+```
+
+The second command sets the login password. Nobody can log in until you set it.
+Run it again to change the password and close all sessions. The options on the
+second line of `docker run` isolate the container. Atalaya also works without them.
+
+Open [http://localhost:8000](http://localhost:8000).
+
+To open it from other computers on an internal network, use the server's internal
+IP address instead of `127.0.0.1`, as in `-p 10.0.0.5:8000:8000`. Then open
+`http://10.0.0.5:8000`.
+
+> [!IMPORTANT]
+> HTTP is not encrypted: anyone who can see the traffic can steal the password,
+> the session and any credentials you enter. Use it only on a network you trust or
+> over a VPN, never from the internet. Limit who can reach the port with your
+> network's firewall, because Docker can bypass `ufw`. Otherwise, use an HTTPS
+> reverse proxy that keeps the `Host` header, or an SSH tunnel.
+
+The `atalaya` volume keeps the database and the SSH key. Back it up before
+updating, with the container stopped. To update, download the new image and
+replace the container. **Do not delete the volume:**
+
+```sh
+docker pull ghcr.io/aziabatz/atalaya:edge
+docker stop atalaya
+docker rm atalaya
+```
+
+Then repeat the `docker run` command. The password is kept. After the first
+version is published, you can replace `edge` with its number, such as `0.1.0`.
+
+If the image is private, first run `docker login ghcr.io` with a token that can
+only read images. To use GitLab, replace the image with the path shown in the
+project's container registry.
+
+### Docker Compose
+
+`compose.yml` runs the same container with the same isolation, in its own volume.
+To build the image from the source code:
 
 ```sh
 docker compose up --build -d
 docker compose exec atalaya python -m app.set_password
 ```
 
-The second command sets the login password. Nobody can log in until you set it.
-Run it again to change the password and close all sessions.
-
-Open [http://localhost:8000](http://localhost:8000). The web interface is
-available on the local machine by default. Atalaya creates its SSH key on first
-start and saves the key and database between restarts.
-
-### Production
-
-> [!IMPORTANT]
-> Atalaya listens only on `127.0.0.1`. Use an SSH tunnel, or an HTTPS reverse
-> proxy if you need access from the network. The login does not encrypt the
-> connection.
-
-Production hosts use a published image and do not need the source code. Copy
-`compose.yml` to the host and create a `.env` file next to it:
-
-```sh
-ATALAYA_IMAGE=ghcr.io/aziabatz/atalaya
-ATALAYA_VERSION=0.1.0
-```
-
-To use GitLab, set `ATALAYA_IMAGE` to the image path shown in the project's
-container registry. If the image is private, run `docker login ghcr.io`, or use
-your GitLab registry's address, with a token that can only read images. Then
-install or update Atalaya:
+To use a published image, you only need `compose.yml` and a `.env` file with
+`ATALAYA_IMAGE=ghcr.io/aziabatz/atalaya` and `ATALAYA_VERSION=edge`. To install
+or update:
 
 ```sh
 docker compose pull
 docker compose up -d --no-build
 ```
-
-On the first installation, set the login password:
-
-```sh
-docker compose exec atalaya python -m app.set_password
-```
-
-The database and SSH key are kept in Docker volumes. Back them up before updating.
-
-<details>
-<summary>Without Docker Compose</summary>
-
-Atalaya needs three containers. These commands create a separate installation
-from the Compose one, with its own volumes:
-
-```sh
-IMAGE=ghcr.io/aziabatz/atalaya:0.1.0
-
-run_isolated() {
-  docker run -d --restart unless-stopped --read-only --tmpfs /tmp \
-    --cap-drop ALL --security-opt no-new-privileges "$@"
-}
-
-docker network create atalaya
-docker network create --internal atalaya-database
-run_isolated --name mongo --network atalaya-database --user mongodb \
-  -v atalaya-mongo:/data/db mongo:8
-run_isolated --name atalaya --network atalaya --network atalaya-database \
-  -e MONGO_URL=mongodb://mongo:27017/atalaya -v atalaya-ssh:/data/ssh \
-  -p 127.0.0.1:8000:8000 "$IMAGE"
-run_isolated --name atalaya-worker --network atalaya --network atalaya-database \
-  -e MONGO_URL=mongodb://mongo:27017/atalaya -v atalaya-ssh:/data/ssh \
-  "$IMAGE" python -m app.worker
-docker exec -it atalaya python -m app.set_password
-```
-
-</details>
 
 ### Publish an image
 
@@ -121,6 +109,10 @@ This assumes `gitlab` is a Git remote for your GitLab project. It needs the
 container registry enabled and a runner that can run privileged containers
 (Docker-in-Docker). Images are built for `amd64` only. Check their visibility in
 each registry.
+
+The image includes MongoDB Community Server, licensed under the
+[SSPL](https://www.mongodb.com/licensing/server-side-public-license). Review its
+terms before sharing the image.
 
 ## Add a server
 
@@ -150,7 +142,7 @@ in **Settings**.
 ## Development
 
 Development uses the same image as production. `compose.dev.yml` adds live
-reload and its own data volumes to `compose.yml`. You can also use `make dev`.
+reload to `compose.yml` and keeps its data in a separate volume. You can also use `make dev`.
 
 Start the web app and API with live reload at
 [http://localhost:4200](http://localhost:4200):
@@ -166,9 +158,9 @@ docker compose -f compose.yml -f compose.dev.yml exec atalaya python -m app.set_
 ```
 
 Stop the development services with `make dev-down`.
-Manual scans are available in **Targets**. For scheduled scans, add
-`--profile worker` to the development command to start the optional worker.
-The worker has no live reload; restart it after code changes.
+Manual scans are available in **Targets**. The worker is off because
+it scans the real hosts. To start it, run `RUN_WORKER=true make dev`. It has no
+live reload; restart the container after code changes.
 Run the command with `--build` after changing API dependencies.
 Run `make check` for linting, API tests, and a web build.
 

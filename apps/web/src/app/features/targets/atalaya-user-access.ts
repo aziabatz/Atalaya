@@ -1,4 +1,5 @@
-import { Component, computed, input, model, signal } from '@angular/core';
+import { Clipboard } from '@angular/cdk/clipboard';
+import { Component, computed, inject, input, model, signal } from '@angular/core';
 import { ClrIcon } from '@clr/angular/icon';
 import { inputValue } from '../../shared/dom-events';
 import { fingerprintsIn } from '../../shared/host-connection';
@@ -10,6 +11,7 @@ import { fingerprintsIn } from '../../shared/host-connection';
   styleUrl: './atalaya-user-access.css',
 })
 export class AtalayaUserAccess {
+  private readonly clipboard = inject(Clipboard);
   readonly command = input.required<string>();
   readonly matchingFingerprint = input.required<string | null>();
   readonly commandOutput = model.required<string>();
@@ -22,8 +24,7 @@ export class AtalayaUserAccess {
   );
   protected readonly text = inputValue;
 
-  protected async copy(): Promise<void> {
-    await navigator.clipboard.writeText(this.command());
-    this.copied.set(true);
+  protected copy(): void {
+    this.copied.set(this.clipboard.copy(this.command()));
   }
 }

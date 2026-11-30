@@ -6,6 +6,7 @@ import unicodedata
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
@@ -27,7 +28,7 @@ SESSION_DURATION = timedelta(days=7)
 API_PREFIX = "/api/"
 PATHS_WITHOUT_LOGIN = ("/api/login", "/api/health")
 METHODS_THAT_CHANGE_NOTHING = ("GET", "HEAD", "OPTIONS")
-TRUSTED_SEC_FETCH_SITES = (None, "same-origin", "none")
+TRUSTED_SEC_FETCH_SITES = ("same-origin", "none")
 SECURITY_HEADERS = {
     "Content-Security-Policy": "frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff",
@@ -97,7 +98,18 @@ async def has_valid_session(request: Request) -> bool:
 def comes_from_another_site(request: Request) -> bool:
     if request.method in METHODS_THAT_CHANGE_NOTHING:
         return False
-    return request.headers.get("Sec-Fetch-Site") not in TRUSTED_SEC_FETCH_SITES
+    fetch_site = request.headers.get("Sec-Fetch-Site")
+    if fetch_site is not None:
+        return fetch_site not in TRUSTED_SEC_FETCH_SITES
+    # Browsers do not send Sec-Fetch-Site over HTTP, except to localhost
+    origin = request.headers.get("Origin")
+    return origin is not None and urlsplit(origin).netloc != request.headers.get("Host")
+
+
+def session_cookie_options(request: Request) -> dict[str, Any]:
+    # Browsers do not keep Secure cookies over HTTP, except on localhost
+    uses_http = request.headers.get("Origin", "").startswith("http://")
+    return {"secure": not uses_http, "httponly": True, "samesite": "strict"}
 
 
 async def rejection_of(request: Request) -> JSONResponse | None:
@@ -184,9 +196,7 @@ async def log_in(body: Login, request: Request, response: Response) -> None:
         SESSION_COOKIE,
         token,
         max_age=int(SESSION_DURATION.total_seconds()),
-        secure=True,
-        httponly=True,
-        samesite="strict",
+        **session_cookie_options(request),
     )
 
 
@@ -199,4 +209,4 @@ async def check_session() -> None:
 async def log_out(request: Request, response: Response) -> None:
     token = request.cookies[SESSION_COOKIE]
     await db(request)["sessions"].delete_one({"_id": hash_token(token)})
-    response.delete_cookie(SESSION_COOKIE, secure=True, httponly=True, samesite="strict")
+    response.delete_cookie(SESSION_COOKIE, **session_cookie_options(request))

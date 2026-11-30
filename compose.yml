@@ -1,60 +1,19 @@
 name: atalaya
 
-x-isolation: &isolation
-  read_only: true
-  tmpfs: [/tmp]
-  cap_drop: [ALL]
-  security_opt: ["no-new-privileges:true"]
-  restart: unless-stopped
-
-x-atalaya: &atalaya
-  <<: *isolation
-  build: .
-  image: ${ATALAYA_IMAGE:-atalaya}:${ATALAYA_VERSION:-dev}
-  environment:
-    MONGO_URL: mongodb://mongo:27017/atalaya
-  volumes:
-    # Atalaya SSH keys. Generated on first start
-    - ssh-data:/data/ssh
-  networks: [default, database]
-
 services:
   atalaya:
-    <<: *atalaya
+    build: .
+    image: ${ATALAYA_IMAGE:-atalaya}:${ATALAYA_VERSION:-dev}
     ports:
       - "127.0.0.1:8000:8000"
-    depends_on:
-      mongo:
-        condition: service_healthy
-
-  worker:
-    <<: *atalaya
-    command: ["python", "-m", "app.worker"]
-    depends_on:
-      mongo:
-        condition: service_healthy
-      atalaya:
-        condition: service_started
-
-  mongo:
-    <<: *isolation
-    image: mongo:8
-    user: mongodb
-    networks: [database]
     volumes:
-      - mongo-data:/data/db
-    healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 20s
-
-networks:
-  default:
-  database:
-    internal: true
+      # Database and SSH key
+      - data:/data
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
 
 volumes:
-  mongo-data:
-  ssh-data:
+  data:

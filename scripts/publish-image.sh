@@ -14,8 +14,9 @@ esac
 
 docker run --rm --volume "$PWD/apps/api:/api:ro" --workdir /api \
   --env UV_PROJECT_ENVIRONMENT=/tmp/venv --env PYTHONDONTWRITEBYTECODE=1 \
-  ghcr.io/astral-sh/uv:python3.14-alpine sh -ec '
-    apk add --no-cache openssh-client
+  ghcr.io/astral-sh/uv:python3.14-trixie-slim sh -ec '
+    apt-get update -qq
+    apt-get install -y -qq --no-install-recommends openssh-client
     uv sync --locked
     uv run --frozen ruff check --no-cache .
     uv run --frozen ruff format --check --no-cache .
