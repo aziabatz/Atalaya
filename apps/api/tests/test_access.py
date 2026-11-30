@@ -33,7 +33,7 @@ def ssh_calls(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
             askpass = login_environment["SSH_ASKPASS"]
             answer = subprocess.run([askpass], env=environment, capture_output=True, text=True)
             call["answer"] = answer.stdout
-            call["temporary_file"] = Path(askpass)
+            call["askpass"] = Path(askpass)
         elif login_options:
             key_file = Path(login_options[1])
             call["key"] = key_file.read_text()
@@ -64,7 +64,7 @@ def test_password_authorizes_the_key_once_and_nothing_is_stored(ssh_calls):
     assert authorization["answer"] == password + "\n"
     assert f"restrict {PUBLIC_KEY}" in authorization["script"]
     assert password not in str(authorization["options"])
-    assert not authorization["temporary_file"].exists()
+    assert password not in authorization["askpass"].read_text()
     assert login_check["options"] is None
     assert all(not collection.docs for collection in app.state.mongo.collections.values())
 

@@ -65,16 +65,27 @@ in **Settings**.
 
 ## Development
 
+Development uses the same image as production. `compose.dev.yml` adds live
+reload and its own data volumes to `compose.yml`. You can also use `make dev`.
+
 Start the web app and API with live reload at
 [http://localhost:4200](http://localhost:4200):
 
 ```sh
-docker compose -f compose.dev.yml up
+docker compose -f compose.yml -f compose.dev.yml up --build
 ```
 
-Stop the development services with `docker compose -f compose.dev.yml down`.
+Development has the same login. Set its password once:
+
+```sh
+docker compose -f compose.yml -f compose.dev.yml exec atalaya python -m app.set_password
+```
+
+Stop the development services with `make dev-down`.
 Manual scans are available in **Targets**. For scheduled scans, add
 `--profile worker` to the development command to start the optional worker.
+The worker has no live reload; restart it after code changes.
+Run the command with `--build` after changing API dependencies.
 Run `make check` for linting, API tests, and a web build.
 
 See [docs/architecture.md](docs/architecture.md) for implementation details.
