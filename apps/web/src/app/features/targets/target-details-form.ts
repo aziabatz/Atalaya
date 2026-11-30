@@ -12,7 +12,6 @@ export class TargetDetailsForm {
   readonly name = model.required<string>();
   readonly address = model.required<string>();
   readonly port = model.required<number>();
-  readonly user = model.required<string>();
   readonly groupIds = model.required<string[]>();
 
   protected readonly text = inputValue;

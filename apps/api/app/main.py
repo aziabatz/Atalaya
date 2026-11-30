@@ -5,7 +5,8 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, Response
-from fastapi.responses import FileResponse
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 from pymongo.errors import PyMongoError
 
@@ -51,6 +52,17 @@ app = FastAPI(
     redoc_url=None,
     openapi_url="/api/openapi.json",
 )
+
+
+@app.exception_handler(RequestValidationError)
+async def describe_invalid_request_without_its_values(
+    request: Request, error: RequestValidationError
+) -> JSONResponse:
+    detail = [
+        {"type": issue["type"], "loc": issue["loc"], "msg": issue["msg"]}
+        for issue in error.errors()
+    ]
+    return JSONResponse(status_code=422, content={"detail": detail})
 
 
 class Health(BaseModel):

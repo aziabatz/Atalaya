@@ -2,6 +2,7 @@ import asyncio
 import os
 import tempfile
 from dataclasses import dataclass
+from pathlib import Path
 
 from pydantic import BaseModel
 
@@ -285,17 +286,31 @@ def parse_output(output: str) -> ScanResult:
     return ScanResult(os=os_info, packages=packages)
 
 
-def ssh_arguments(address: str, port: int, user: str, known_hosts_file: str) -> list[str]:
+def key_login_options(private_key_file: Path) -> list[str]:
     return [
-        "ssh",
         "-i",
-        str(private_key_path()),
-        "-p",
-        str(port),
+        str(private_key_file),
         "-o",
         "BatchMode=yes",
         "-o",
         "IdentitiesOnly=yes",
+        "-o",
+        "PreferredAuthentications=publickey",
+    ]
+
+
+def ssh_arguments(
+    address: str, port: int, user: str, known_hosts_file: str, login_options: list[str]
+) -> list[str]:
+    return [
+        "ssh",
+        "-F",
+        "none",
+        "-o",
+        "GlobalKnownHostsFile=/dev/null",
+        *login_options,
+        "-p",
+        str(port),
         "-o",
         "StrictHostKeyChecking=yes",
         "-o",
@@ -311,17 +326,25 @@ def ssh_arguments(address: str, port: int, user: str, known_hosts_file: str) -> 
 
 
 async def run_ssh(
-    address: str, port: int, user: str, host_key: str, script: str = REMOTE_SCRIPT_FOR_SH_STDIN
+    address: str,
+    port: int,
+    user: str,
+    host_key: str,
+    script: str,
+    login_options: list[str] | None = None,
+    login_environment: dict[str, str] | None = None,
 ) -> str:
+    if login_options is None:
+        login_options = key_login_options(private_key_path())
     with tempfile.NamedTemporaryFile("w", suffix=".known_hosts") as known_hosts:
         known_hosts.write(host_key.strip() + "\n")
         known_hosts.flush()
         process = await asyncio.create_subprocess_exec(
-            *ssh_arguments(address, port, user, known_hosts.name),
+            *ssh_arguments(address, port, user, known_hosts.name, login_options),
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
-            env={**os.environ, "LC_ALL": "C"},
+            env={**os.environ, "LC_ALL": "C", **(login_environment or {})},
         )
         try:
             stdout, stderr = await asyncio.wait_for(

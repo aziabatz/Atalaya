@@ -12,4 +12,9 @@ export class HostKeyChoice {
   readonly currentFingerprint = input<string | null>(null);
   readonly fingerprint = model<string | null>(null);
   readonly confirmed = model(false);
+
+  protected choose(fingerprint: string): void {
+    this.confirmed.set(false);
+    this.fingerprint.set(fingerprint);
+  }
 }

@@ -1,0 +1,12 @@
+:host { display: block; }
+h4 { margin: 0.8rem 0 0.3rem; font-size: inherit; font-weight: 600; line-height: inherit; }
+.fields {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  align-items: baseline;
+  gap: 0.8rem 1rem;
+  margin-top: 0.6rem;
+}
+.fields > label, .field-label { font-weight: 600; }
+.clr-input { width: 100%; max-width: 24rem; }
+.clr-textarea { width: 100%; font-size: 0.65rem; }

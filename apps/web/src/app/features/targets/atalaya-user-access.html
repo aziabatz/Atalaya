@@ -1,0 +1,41 @@
+<div class="field-header">
+  <label for="t-command">1. Run this on the host</label>
+  <button
+    type="button"
+    class="btn btn-outline btn-icon"
+    [title]="copyText()"
+    [attr.aria-label]="copyText()"
+    (click)="copy()"
+  >
+    <cds-icon [shape]="copyIcon()"></cds-icon>
+  </button>
+</div>
+<textarea id="t-command" class="clr-textarea mono" rows="6" readonly>{{ command() }}</textarea>
+
+<div class="field-header">
+  <label for="t-output">2. Paste what it prints</label>
+</div>
+<textarea
+  id="t-output"
+  class="clr-textarea mono"
+  rows="3"
+  placeholder="256 SHA256:… (ED25519)"
+  spellcheck="false"
+  [value]="commandOutput()"
+  (input)="commandOutput.set(text($event))"
+></textarea>
+
+<div aria-live="polite">
+  @if (matchingFingerprint()) {
+    <p class="result">
+      <cds-icon shape="check-circle" status="success"></cds-icon>
+      The fingerprint matches this host.
+    </p>
+  } @else if (outputHasFingerprint()) {
+    <p class="error">
+      The fingerprint does not match this host. Check the address and where you ran the command.
+    </p>
+  } @else if (commandOutput()) {
+    <p class="error">There is no fingerprint in this text.</p>
+  }
+</div>

@@ -12,4 +12,3 @@
 .groups { display: flex; flex-wrap: wrap; gap: 0.2rem 1.2rem; }
 .groups .clr-checkbox-wrapper { margin: 0; }
 .groups label { font-weight: 400; }
-.hint { font-size: 0.7rem; color: var(--cds-alias-typography-color-200, #666); margin-top: 0.2rem; }

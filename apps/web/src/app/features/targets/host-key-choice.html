@@ -5,7 +5,7 @@
         type="radio"
         [name]="radioName()"
         [checked]="fingerprint() === key.fingerprint"
-        (change)="fingerprint.set(key.fingerprint)"
+        (change)="choose(key.fingerprint)"
       />
       <span class="type">{{ key.type }}</span>
       <span class="mono">{{ key.fingerprint }}</span>

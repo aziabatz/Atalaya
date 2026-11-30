@@ -25,19 +25,6 @@
     [value]="port()"
     (input)="setPort($event)"
   />
-  <label for="t-user">User</label>
-  <div>
-    <input
-      id="t-user"
-      class="clr-input mono"
-      [value]="user()"
-      (input)="user.set(text($event))"
-    />
-    <div class="hint">
-      <span class="mono">atalaya</span> is created by the setup command (needs sudo).
-      An existing unprivileged account also works, e.g. for testing.
-    </div>
-  </div>
   @if (groups().length) {
     <span class="field-label">Groups</span>
     <div class="groups">

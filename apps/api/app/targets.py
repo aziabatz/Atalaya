@@ -2,14 +2,14 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SecretStr
 
-from app import containers, events, leases, osv, scanner
+from app import access, containers, events, leases, osv, scanner
 from app.containers import ComposeIssue, ComposePath
 from app.db import db, find_target, object_id, without_id
 from app.groups import check_group_ids
 from app.scanner import HostKey, OsInfo, ScanError, ScanResult
-from app.ssh import DEFAULT_USER, UserName
+from app.ssh import DEFAULT_USER, UserName, read_public_key_or_503
 
 SCAN_LEASE = timedelta(minutes=10)
 MAX_LISTED_SCANS = 1000
@@ -67,6 +67,15 @@ class KeyscanRequest(BaseModel):
     port: int = Field(default=22, ge=1, le=65535)
 
 
+class AccessCheck(BaseModel):
+    address: Address
+    port: int = Field(default=22, ge=1, le=65535)
+    user: UserName
+    host_key_fingerprint: str
+    password: SecretStr | None = None
+    private_key: SecretStr | None = None
+
+
 class Scan(BaseModel):
     id: str
     target_id: str
@@ -111,6 +120,31 @@ async def confirmed_key(address: str, port: int, confirmed_fingerprint: str) -> 
         if key.fingerprint == confirmed_fingerprint:
             return key
     raise HTTPException(status_code=409, detail="The fingerprint does not match the host's")
+
+
+async def authorize_atalaya_key(check: AccessCheck, host_key: str) -> None:
+    connection = (check.address, check.port, check.user, host_key)
+    public_key = read_public_key_or_503().public_key
+    if check.password:
+        password = check.password.get_secret_value()
+        await access.authorize_with_password(*connection, public_key, password)
+    elif check.private_key:
+        private_key = check.private_key.get_secret_value()
+        await access.authorize_with_private_key(*connection, public_key, private_key)
+
+
+@router.post("/check-access", status_code=204)
+async def check_access(check: AccessCheck) -> None:
+    if check.password and check.private_key:
+        raise HTTPException(status_code=422, detail="Send a password or a private key, not both")
+    if check.password and "\0" in check.password.get_secret_value():
+        raise HTTPException(status_code=422, detail="Invalid password")
+    key = await confirmed_key(check.address, check.port, check.host_key_fingerprint)
+    try:
+        await authorize_atalaya_key(check, key.line)
+        await access.check_atalaya_can_log_in(check.address, check.port, check.user, key.line)
+    except ScanError as error:
+        raise HTTPException(status_code=502, detail=str(error)) from error
 
 
 def same_name_or_endpoint(name: str, address: str, port: int) -> dict[str, Any]:

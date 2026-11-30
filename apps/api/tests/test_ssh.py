@@ -2,7 +2,14 @@ import os
 import stat
 import subprocess
 
-from app.ssh import ensure_key, read_public_key, setup_command
+from app.ssh import (
+    ensure_key,
+    read_public_key,
+    script_to_authorize_key_in_home,
+    setup_command,
+)
+
+KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITEST atalaya"
 
 
 def test_ensure_key_generates_once(tmp_path):
@@ -20,15 +27,21 @@ def test_ensure_key_generates_once(tmp_path):
     assert public.fingerprint.startswith("SHA256:")
 
 
-def test_setup_command_keeps_existing_key_without_trailing_newline(tmp_path):
+def test_authorizing_keeps_existing_key_without_trailing_newline(tmp_path):
     ssh_dir = tmp_path / ".ssh"
     ssh_dir.mkdir()
     (ssh_dir / "authorized_keys").write_text("ssh-ed25519 AAAAOTHER me@laptop")
-    key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITEST atalaya"
-    command = setup_command(key, "alice").command
+    script = script_to_authorize_key_in_home(KEY)
     env = {**os.environ, "HOME": str(tmp_path)}
     for _ in range(2):
-        subprocess.run(["sh", "-c", command], check=True, env=env, capture_output=True)
+        subprocess.run(["sh", "-s"], input=script, text=True, check=True, env=env)
 
     lines = (ssh_dir / "authorized_keys").read_text().splitlines()
-    assert lines == ["ssh-ed25519 AAAAOTHER me@laptop", f"restrict {key}"]
+    assert lines == ["ssh-ed25519 AAAAOTHER me@laptop", f"restrict {KEY}"]
+
+
+def test_setup_command_creates_user_without_home_and_is_valid_shell():
+    command = setup_command(KEY).command
+    assert "useradd -r -M" in command
+    assert f"echo 'restrict {KEY}'" in command
+    subprocess.run(["sh", "-n"], input=command, text=True, check=True)

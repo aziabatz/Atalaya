@@ -120,5 +120,5 @@ def test_keyscan_accepts_host_names_and_ip_addresses(setup, address: str):
 
 
 def test_ssh_options_end_before_the_destination():
-    arguments = scanner.ssh_arguments("web01", 22, "atalaya", "known_hosts")
+    arguments = scanner.ssh_arguments("web01", 22, "atalaya", "known_hosts", [])
     assert arguments[-3:] == ["--", "atalaya@web01", "sh -s"]

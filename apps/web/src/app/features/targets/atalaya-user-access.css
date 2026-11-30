@@ -1,0 +1,13 @@
+:host { display: block; }
+.field-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 1.8rem;
+  margin: 0.8rem 0 0.3rem;
+}
+.field-header label { font-weight: 600; }
+.field-header .btn { margin: 0; }
+textarea { width: 100%; font-size: 0.65rem; }
+.result { display: flex; align-items: center; gap: 0.3rem; }
+.error { color: var(--cds-alias-status-danger); }

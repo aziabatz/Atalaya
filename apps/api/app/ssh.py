@@ -14,12 +14,8 @@ DEFAULT_USER = "atalaya"
 USER_NAME = re.compile(r"[a-z_][a-z0-9_.-]{0,31}")
 
 
-def is_valid_user_name(name: str) -> bool:
-    return USER_NAME.fullmatch(name) is not None
-
-
 def require_valid_user_name(name: str) -> str:
-    if not is_valid_user_name(name):
+    if not USER_NAME.fullmatch(name):
         raise ValueError("Invalid user name")
     return name
 
@@ -66,52 +62,42 @@ def read_public_key_or_503() -> PublicKey:
 
 
 class SetupCommand(BaseModel):
-    user: str
-    needs_sudo: bool
     command: str
 
 
-ENSURE_AUTHORIZED_KEYS_ENDS_WITH_NEWLINE = (
-    '{ [ -z "$(tail -c1 "$D/authorized_keys")" ] || echo >> "$D/authorized_keys"; }'
-)
-AUTHORIZE_KEY_IN_D = [
-    'install -d -m 700 "$D"',
-    'touch "$D/authorized_keys"',
-    ENSURE_AUTHORIZED_KEYS_ENDS_WITH_NEWLINE,
-    '{ grep -qxF "$K" "$D/authorized_keys" || echo "$K" >> "$D/authorized_keys"; }',
-    'chmod 600 "$D/authorized_keys"',
-]
-PRINT_HOST_KEY_FINGERPRINTS = 'for f in /etc/ssh/ssh_host_*_key.pub; do ssh-keygen -lf "$f"; done'
-CREATE_ATALAYA_USER = (
-    "{ id atalaya >/dev/null 2>&1"
-    " || useradd --create-home --shell /bin/sh --password '*' atalaya; }"
-)
+AUTHORIZE_KEY_IN_HOME = """\
+set -eu
+umask 077
+K={quoted_key}
+F="$HOME/.ssh/authorized_keys"
+mkdir -p "$HOME/.ssh"
+touch "$F"
+[ -z "$(tail -c1 "$F")" ] || echo >> "$F"
+grep -qxF "$K" "$F" || echo "$K" >> "$F"
+"""
+
+CREATE_ATALAYA_USER_AND_PRINT_FINGERPRINTS = """\
+sudo useradd -r -M -d /etc/atalaya -s /bin/sh -p '*' atalaya; \\
+sudo install -d -m 755 /etc/atalaya /etc/atalaya/.ssh && \\
+echo {quoted_key} | sudo tee /etc/atalaya/.ssh/authorized_keys >/dev/null && \\
+sudo chmod 644 /etc/atalaya/.ssh/authorized_keys && \\
+for f in /etc/ssh/ssh_host_*_key.pub; do ssh-keygen -lf "$f"; done
+"""
 
 
-def setup_command_for_atalaya_user(quoted_key: str) -> SetupCommand:
-    script = " && ".join(
-        [
-            CREATE_ATALAYA_USER,
-            'D="$(getent passwd atalaya | cut -d: -f6)/.ssh"',
-            *AUTHORIZE_KEY_IN_D,
-            'chown -R atalaya: "$D"',
-            PRINT_HOST_KEY_FINGERPRINTS,
-        ]
+def quoted_restricted_key(public_key: str) -> str:
+    return shlex.quote(f"restrict {public_key}")
+
+
+def script_to_authorize_key_in_home(public_key: str) -> str:
+    return AUTHORIZE_KEY_IN_HOME.format(quoted_key=quoted_restricted_key(public_key))
+
+
+def setup_command(public_key: str) -> SetupCommand:
+    command = CREATE_ATALAYA_USER_AND_PRINT_FINGERPRINTS.format(
+        quoted_key=quoted_restricted_key(public_key)
     )
-    command = f"sudo env K={quoted_key} sh -c {shlex.quote(script)}"
-    return SetupCommand(user=DEFAULT_USER, needs_sudo=True, command=command)
-
-
-def setup_command_for_existing_user(quoted_key: str, user: str) -> SetupCommand:
-    steps = [f"K={quoted_key}", 'D="$HOME/.ssh"', *AUTHORIZE_KEY_IN_D, PRINT_HOST_KEY_FINGERPRINTS]
-    return SetupCommand(user=user, needs_sudo=False, command=" && ".join(steps))
-
-
-def setup_command(public_key: str, user: str) -> SetupCommand:
-    quoted_key = shlex.quote(f"restrict {public_key}")
-    if user == DEFAULT_USER:
-        return setup_command_for_atalaya_user(quoted_key)
-    return setup_command_for_existing_user(quoted_key, user)
+    return SetupCommand(command=command)
 
 
 router = APIRouter(prefix="/api/ssh", tags=["ssh"])
@@ -123,8 +109,5 @@ async def public_key() -> PublicKey:
 
 
 @router.get("/setup-command")
-async def get_setup_command(user: str = DEFAULT_USER) -> SetupCommand:
-    if not is_valid_user_name(user):
-        raise HTTPException(status_code=422, detail="Invalid user name")
-    key = read_public_key_or_503()
-    return setup_command(key.public_key, user)
+async def get_setup_command() -> SetupCommand:
+    return setup_command(read_public_key_or_503().public_key)

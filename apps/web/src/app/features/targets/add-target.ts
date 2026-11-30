@@ -3,36 +3,53 @@ import { Component, computed, inject, model, output, signal } from '@angular/cor
 import { ClrIcon } from '@clr/angular/icon';
 import { ClrModalModule } from '@clr/angular/modal';
 import { firstValueFrom } from 'rxjs';
-import { HostKey, isValidConnection, preferredFingerprint } from '../../shared/host-connection';
+import {
+  fingerprintsIn,
+  HostKey,
+  isValidLocation,
+  isValidUser,
+  preferredFingerprint,
+} from '../../shared/host-connection';
 import { errorText } from '../../shared/http-error';
 import { Group, Scan, Target } from '../../shared/models';
 import { loadedItems } from '../../shared/resource';
+import { AtalayaUserAccess } from './atalaya-user-access';
+import { ExistingAccountAccess, LoginMethod } from './existing-account-access';
 import { FirstScanResult } from './first-scan-result';
-import { HostKeyChoice } from './host-key-choice';
-import { PrepareHostStep, SetupCommand } from './prepare-host-step';
 import { TargetDetailsForm } from './target-details-form';
 import { WizardSteps } from './wizard-steps';
 
-type Step = 'details' | 'prepare' | 'verify' | 'done';
+type Step = 'host' | 'access' | 'result';
+type Account = 'atalaya' | 'existing';
+type LoadState = 'loading' | 'ready' | 'failed';
+
+interface LoginCredentials {
+  password?: string;
+  private_key?: string;
+}
 
 const STEPS: { id: Step; title: string }[] = [
-  { id: 'details', title: 'Details' },
-  { id: 'prepare', title: 'Prepare host' },
-  { id: 'verify', title: 'Verify' },
-  { id: 'done', title: 'First scan' },
+  { id: 'host', title: 'Host' },
+  { id: 'access', title: 'Access' },
+  { id: 'result', title: 'Result' },
+];
+
+const ACCOUNTS: { value: Account; text: string }[] = [
+  { value: 'atalaya', text: 'Create the atalaya user (recommended)' },
+  { value: 'existing', text: 'Use an existing account' },
 ];
 
 const DEFAULT_PORT = 22;
-const DEFAULT_USER = 'atalaya';
+const ATALAYA_USER = 'atalaya';
 
 @Component({
   selector: 'app-add-target',
   imports: [
+    AtalayaUserAccess,
     ClrIcon,
     ClrModalModule,
+    ExistingAccountAccess,
     FirstScanResult,
-    HostKeyChoice,
-    PrepareHostStep,
     TargetDetailsForm,
     WizardSteps,
   ],
@@ -46,115 +63,204 @@ export class AddTarget {
   readonly added = output<void>();
 
   protected readonly steps = STEPS;
-  protected readonly step = signal<Step>('details');
+  protected readonly accounts = ACCOUNTS;
+  protected readonly step = signal<Step>('host');
   protected readonly stepIndex = computed(() => STEPS.findIndex((step) => step.id === this.step()));
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);
-  protected readonly copied = signal(false);
 
   protected readonly name = signal('');
   protected readonly address = signal('');
   protected readonly port = signal(DEFAULT_PORT);
-  protected readonly user = signal(DEFAULT_USER);
   protected readonly groupIds = signal<string[]>([]);
   private readonly groups = httpResource<Group[]>(() => (this.open() ? '/api/groups' : undefined));
   protected readonly groupList = computed(() => loadedItems(this.groups));
-  protected readonly detailsValid = computed(() =>
-    isValidConnection({
-      name: this.name(),
-      address: this.address(),
-      port: this.port(),
-      user: this.user(),
-    }),
+  protected readonly locationValid = computed(() =>
+    isValidLocation({ name: this.name(), address: this.address(), port: this.port() }),
   );
 
-  protected readonly setup = signal<SetupCommand | null>(null);
+  protected readonly accessState = signal<LoadState>('loading');
+  protected readonly setupCommand = signal('');
   protected readonly keys = signal<HostKey[]>([]);
-  protected readonly fingerprint = signal<string | null>(null);
-  protected readonly confirmed = signal(false);
+  protected readonly account = signal<Account>('atalaya');
+
+  protected readonly commandOutput = signal('');
+  protected readonly matchingFingerprint = computed(() => {
+    const printed = fingerprintsIn(this.commandOutput());
+    return preferredFingerprint(this.keys().filter((key) => printed.includes(key.fingerprint)));
+  });
+
+  protected readonly chosenFingerprint = signal<string | null>(null);
+  protected readonly fingerprintConfirmed = signal(false);
+  protected readonly existingUser = signal('');
+  protected readonly loginMethod = signal<LoginMethod>('password');
+  protected readonly secret = signal('');
+
+  private readonly user = computed(() =>
+    this.account() === 'atalaya' ? ATALAYA_USER : this.existingUser(),
+  );
+  private readonly verifiedFingerprint = computed(() => {
+    if (this.account() === 'atalaya') return this.matchingFingerprint();
+    return this.fingerprintConfirmed() ? this.chosenFingerprint() : null;
+  });
+  private readonly loginReady = computed(() => {
+    if (this.account() === 'atalaya') return true;
+    return this.loginMethod() === 'already-authorized' || this.secret() !== '';
+  });
+  protected readonly canConnect = computed(
+    () =>
+      this.accessState() === 'ready' &&
+      this.verifiedFingerprint() !== null &&
+      isValidUser(this.user()) &&
+      this.loginReady() &&
+      !this.busy(),
+  );
+
   protected readonly scan = signal<Scan | null>(null);
+  private latestAccessRequest = 0;
 
-  protected go(step: Step): void {
+  protected backToHost(): void {
+    this.ignorePendingAccessRequest();
     this.error.set(null);
-    this.step.set(step);
+    this.secret.set('');
+    this.step.set('host');
   }
 
-  protected async toPrepare(): Promise<void> {
-    this.go('prepare');
-    this.setup.set(null);
-    this.copied.set(false);
+  protected async toAccess(): Promise<void> {
+    const request = this.ignorePendingAccessRequest();
+    this.step.set('access');
+    this.error.set(null);
+    this.accessState.set('loading');
+    this.forgetHostKeysAndLogin();
     try {
-      const setup = await firstValueFrom(
-        this.http.get<SetupCommand>('/api/ssh/setup-command', { params: { user: this.user() } }),
-      );
-      this.setup.set(setup);
-    } catch (error) {
-      this.error.set(errorText(error, 'Could not build the setup command.'));
-    }
-  }
-
-  protected async toVerify(): Promise<void> {
-    this.go('verify');
-    this.keys.set([]);
-    this.fingerprint.set(null);
-    this.confirmed.set(false);
-    try {
-      const keys = await firstValueFrom(
-        this.http.post<HostKey[]>('/api/targets/keyscan', {
-          address: this.address().trim(),
-          port: this.port(),
-        }),
-      );
+      const [setup, keys] = await Promise.all([
+        firstValueFrom(this.http.get<{ command: string }>('/api/ssh/setup-command')),
+        firstValueFrom(
+          this.http.post<HostKey[]>('/api/targets/keyscan', {
+            address: this.address().trim(),
+            port: this.port(),
+          }),
+        ),
+      ]);
+      if (request !== this.latestAccessRequest) return;
+      this.setupCommand.set(setup.command);
       this.keys.set(keys);
-      this.fingerprint.set(preferredFingerprint(keys));
+      this.chosenFingerprint.set(preferredFingerprint(keys));
+      this.accessState.set('ready');
     } catch (error) {
-      this.error.set(errorText(error, 'Could not read the host keys.'));
+      if (request !== this.latestAccessRequest) return;
+      this.error.set(errorText(error, 'Could not reach the host.'));
+      this.accessState.set('failed');
     }
   }
 
-  protected async submit(): Promise<void> {
+  protected chooseAccount(account: Account): void {
+    this.error.set(null);
+    this.secret.set('');
+    this.loginMethod.set('password');
+    this.account.set(account);
+  }
+
+  protected async connectAndAdd(): Promise<void> {
     this.busy.set(true);
     this.error.set(null);
-    let target: Target;
     try {
-      target = await firstValueFrom(
-        this.http.post<Target>('/api/targets', {
-          name: this.name().trim(),
-          address: this.address().trim(),
-          port: this.port(),
-          user: this.user(),
-          host_key_fingerprint: this.fingerprint(),
-          group_ids: this.groupIds(),
-        }),
-      );
+      await this.checkAccess();
+      this.useAuthorizedKeyFromNowOn();
+      const target = await this.createTarget();
+      this.added.emit();
+      this.step.set('result');
+      await this.runFirstScan(target);
+      this.added.emit();
     } catch (error) {
-      this.busy.set(false);
       this.error.set(errorText(error, 'Could not add the host.'));
-      return;
+    } finally {
+      this.busy.set(false);
     }
-    this.added.emit();
-    this.step.set('done');
+  }
+
+  private ignorePendingAccessRequest(): number {
+    this.latestAccessRequest += 1;
+    return this.latestAccessRequest;
+  }
+
+  private checkAccess(): Promise<void> {
+    return firstValueFrom(
+      this.http.post<void>('/api/targets/check-access', {
+        ...this.connection(),
+        ...this.credentials(),
+      }),
+    );
+  }
+
+  private createTarget(): Promise<Target> {
+    return firstValueFrom(
+      this.http.post<Target>('/api/targets', {
+        ...this.connection(),
+        name: this.name().trim(),
+        group_ids: this.groupIds(),
+      }),
+    );
+  }
+
+  private async runFirstScan(target: Target): Promise<void> {
     try {
-      this.scan.set(await firstValueFrom(this.http.post<Scan>(`/api/targets/${target.id}/scan`, {})));
+      this.scan.set(
+        await firstValueFrom(this.http.post<Scan>(`/api/targets/${target.id}/scan`, {})),
+      );
     } catch (error) {
       this.error.set(errorText(error, 'The host was added, but the scan request failed.'));
     }
-    this.busy.set(false);
-    this.added.emit();
+  }
+
+  private connection(): object {
+    return {
+      address: this.address().trim(),
+      port: this.port(),
+      user: this.user(),
+      host_key_fingerprint: this.verifiedFingerprint(),
+    };
+  }
+
+  private credentials(): LoginCredentials {
+    if (this.account() === 'atalaya') return {};
+    switch (this.loginMethod()) {
+      case 'password':
+        return { password: this.secret() };
+      case 'private-key':
+        return { private_key: this.secret() };
+      case 'already-authorized':
+        return {};
+    }
+  }
+
+  private useAuthorizedKeyFromNowOn(): void {
+    this.secret.set('');
+    this.loginMethod.set('already-authorized');
+  }
+
+  private forgetHostKeysAndLogin(): void {
+    this.keys.set([]);
+    this.commandOutput.set('');
+    this.chosenFingerprint.set(null);
+    this.fingerprintConfirmed.set(false);
+    this.loginMethod.set('password');
+    this.secret.set('');
   }
 
   protected close(): void {
     if (this.busy()) return;
+    this.ignorePendingAccessRequest();
     this.open.set(false);
-    this.step.set('details');
+    this.step.set('host');
     this.error.set(null);
     this.name.set('');
     this.address.set('');
     this.port.set(DEFAULT_PORT);
-    this.user.set(DEFAULT_USER);
     this.groupIds.set([]);
-    this.setup.set(null);
-    this.keys.set([]);
+    this.account.set('atalaya');
+    this.existingUser.set('');
+    this.forgetHostKeysAndLogin();
     this.scan.set(null);
   }
 }

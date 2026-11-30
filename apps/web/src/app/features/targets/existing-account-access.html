@@ -1,0 +1,76 @@
+<h4>1. Check the host's fingerprint</h4>
+<p>
+  Compare it with one you trust. On the host:
+  <span class="mono">for f in /etc/ssh/ssh_host_*_key.pub; do ssh-keygen -lf "$f"; done</span>
+</p>
+<app-host-key-choice
+  radioName="t-fingerprint"
+  [keys]="keys()"
+  [(fingerprint)]="fingerprint"
+  [confirmed]="fingerprintConfirmed()"
+  (confirmedChange)="changeConfirmation($event)"
+/>
+
+@if (fingerprintConfirmed()) {
+  <h4>2. Choose the account</h4>
+  <div class="fields">
+    <label for="t-user">User</label>
+    <input
+      id="t-user"
+      class="clr-input mono"
+      autocomplete="off"
+      [value]="user()"
+      (input)="user.set(text($event))"
+    />
+
+    <span class="field-label">Log in with</span>
+    <div>
+      @for (method of loginMethods; track method.value) {
+        <div class="clr-radio-wrapper">
+          <input
+            type="radio"
+            class="clr-radio"
+            name="t-login-method"
+            [id]="'t-login-' + method.value"
+            [checked]="loginMethod() === method.value"
+            (change)="chooseLoginMethod(method.value)"
+          />
+          <label [for]="'t-login-' + method.value">{{ method.text }}</label>
+        </div>
+      }
+    </div>
+
+    @switch (loginMethod()) {
+      @case ('password') {
+        <label for="t-password">Password</label>
+        <input
+          id="t-password"
+          class="clr-input"
+          type="password"
+          autocomplete="new-password"
+          [value]="secret()"
+          (input)="secret.set(text($event))"
+        />
+      }
+      @case ('private-key') {
+        <label for="t-private-key">Private key</label>
+        <textarea
+          id="t-private-key"
+          class="clr-textarea mono"
+          rows="5"
+          placeholder="Without a passphrase"
+          autocomplete="off"
+          spellcheck="false"
+          [value]="secret()"
+          (input)="secret.set(text($event))"
+        ></textarea>
+      }
+    }
+  </div>
+  @if (usesSecret()) {
+    <p class="muted">
+      Used once to authorize Atalaya's key for this account. It is not saved. Use an account
+      without sudo: Atalaya will have the same permissions.
+    </p>
+  }
+}

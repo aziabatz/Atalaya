@@ -20,13 +20,6 @@
       <div>
         <strong>{{ name() }}</strong> was added, but the first scan failed:
         <pre class="mono">{{ firstScan.error }}</pre>
-        @if (keyNotAuthorized()) {
-          <p>
-            Atalaya's key is not authorized for <span class="mono">{{ user() }}</span>.
-            Run the command from step 2 on the host, then use <em>Scan now</em> in the
-            table.
-          </p>
-        }
       </div>
     </div>
   }
